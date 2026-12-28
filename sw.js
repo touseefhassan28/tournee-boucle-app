@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tournee-boucle-v2';
+const CACHE_NAME = 'tournee-boucle-v3';
 const APP_SHELL = [
   './',
   './index.html',

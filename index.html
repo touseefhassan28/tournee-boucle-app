@@ -33,10 +33,7 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     html, body {
       margin: 0;
@@ -53,26 +50,20 @@
       padding-bottom: calc(96px + var(--safe-bottom));
     }
 
-    button, input, textarea, select, a {
-      font: inherit;
-      color: inherit;
-    }
+    button, input, textarea, select, a { font: inherit; color: inherit; }
 
     @keyframes viewEnter {
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
-
     @keyframes cardFadeIn {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
-
     @keyframes pulse {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.35; }
     }
-
     @keyframes slideUp {
       from { transform: translateY(20px); opacity: 0.6; }
       to { transform: translateY(0); opacity: 1; }
@@ -81,9 +72,7 @@
     .view-enter { animation: viewEnter 180ms ease-out both; }
     .stagger-card { animation: cardFadeIn 200ms ease-out both; }
 
-    .pressable {
-      transition: transform 150ms ease-out, opacity 150ms ease-out;
-    }
+    .pressable { transition: transform 150ms ease-out, opacity 150ms ease-out; }
     .pressable:active { transform: scale(0.985); }
 
     @media (prefers-reduced-motion: reduce) {
@@ -111,13 +100,7 @@
       margin: 0 auto;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
-    }
-
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .header-avatar {
       width: 28px;
       height: 28px;
@@ -126,7 +109,6 @@
       border: 1px solid var(--border);
       flex-shrink: 0;
     }
-
     .brand-title {
       font-size: 18px;
       font-weight: 700;
@@ -147,12 +129,7 @@
     .sync-dot.demo { background: var(--blue); }
     .sync-dot.syncing { animation: pulse 1s infinite; }
 
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-
+    .header-actions { display: flex; align-items: center; gap: 7px; }
     .icon-btn {
       position: relative;
       background: var(--surface);
@@ -166,16 +143,8 @@
       justify-content: center;
       cursor: pointer;
     }
-    .icon-btn.active {
-      border-color: var(--blue);
-      background: rgba(37, 99, 235, 0.24);
-      color: #BFDBFE;
-    }
-    .icon-btn.wake-on {
-      border-color: var(--warn);
-      background: rgba(245, 158, 11, 0.2);
-      color: #FDE68A;
-    }
+    .icon-btn.active { border-color: var(--blue); background: rgba(37, 99, 235, 0.24); color: #BFDBFE; }
+    .icon-btn.wake-on { border-color: var(--warn); background: rgba(245, 158, 11, 0.2); color: #FDE68A; }
 
     .badge-count {
       position: absolute;
@@ -194,11 +163,7 @@
       justify-content: center;
     }
 
-    main {
-      padding: 12px 12px 24px;
-      max-width: 680px;
-      margin: 0 auto;
-    }
+    main { padding: 12px 12px 24px; max-width: 680px; margin: 0 auto; }
 
     .demo-banner {
       background: rgba(37, 99, 235, 0.16);
@@ -213,7 +178,6 @@
       justify-content: space-between;
       gap: 10px;
     }
-
     .banner-btn {
       background: var(--blue);
       border: none;
@@ -226,24 +190,17 @@
       white-space: nowrap;
     }
 
-    .dash-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
+    .dash-grid { display: flex; flex-direction: column; gap: 14px; }
     .dash-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 16px;
     }
-
     .dash-hero {
       background: linear-gradient(155deg, #252B3B 0%, #242526 100%);
       border-color: rgba(37, 99, 235, 0.45);
     }
-
     .dash-card-head {
       display: flex;
       align-items: center;
@@ -251,27 +208,9 @@
       gap: 8px;
       margin-bottom: 10px;
     }
-
-    .dash-card-title {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .dash-card-meta {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-
-    .hero-day {
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing: -0.4px;
-      color: #FFFFFF;
-      margin-bottom: 4px;
-    }
-
+    .dash-card-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
+    .dash-card-meta { font-size: 12.5px; color: var(--text-muted); font-weight: 600; }
+    .hero-day { font-size: 26px; font-weight: 800; letter-spacing: -0.4px; color: #FFFFFF; margin-bottom: 4px; }
     .hero-stats {
       font-size: 14px;
       color: var(--text-muted);
@@ -281,7 +220,6 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-
     .progress-track {
       width: 100%;
       height: 7px;
@@ -290,7 +228,6 @@
       overflow: hidden;
       margin-bottom: 14px;
     }
-
     .progress-fill {
       height: 100%;
       border-radius: 99px;
@@ -298,7 +235,6 @@
       transform-origin: left center;
       transition: transform 220ms ease-out;
     }
-
     .start-route-btn {
       width: 100%;
       padding: 14px 16px;
@@ -314,20 +250,9 @@
       justify-content: center;
       gap: 8px;
     }
+    .last-synced { margin-top: 10px; font-size: 12px; color: var(--text-muted); text-align: center; }
 
-    .last-synced {
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--text-muted);
-      text-align: center;
-    }
-
-    .bag-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
+    .bag-list { display: flex; flex-direction: column; gap: 8px; }
     .bag-row {
       display: flex;
       align-items: center;
@@ -338,24 +263,9 @@
       border: 1px solid var(--border);
       border-radius: 12px;
     }
-
     .bag-row.zero { opacity: 0.52; }
-
-    .bag-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .bag-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--pub-c, #64748B);
-      flex-shrink: 0;
-    }
-
+    .bag-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .bag-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pub-c, #64748B); flex-shrink: 0; }
     .bag-name {
       font-size: 15px;
       font-weight: 600;
@@ -364,7 +274,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-
     .bag-qty-box {
       min-width: 38px;
       height: 30px;
@@ -379,11 +288,7 @@
       border: 1px solid var(--border);
       color: #FFFFFF;
     }
-
-    .bag-qty-box.zero {
-      color: var(--text-dim);
-      font-weight: 600;
-    }
+    .bag-qty-box.zero { color: var(--text-dim); font-weight: 600; }
 
     .pub-er       { --pub-c: #2563EB; --pub-qty-text: #FFFFFF; }
     .pub-ici      { --pub-c: #3B82F6; --pub-qty-text: #FFFFFF; }
@@ -398,12 +303,7 @@
     .pub-art      { --pub-c: #D97706; --pub-qty-text: #FFFFFF; }
     .pub-other    { --pub-c: #64748B; --pub-qty-text: #FFFFFF; }
 
-    .pills-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-
+    .pills-row { display: flex; flex-wrap: wrap; gap: 7px; }
     .pub-pill {
       --pub-c: #64748B;
       --pub-qty-text: #FFFFFF;
@@ -419,7 +319,6 @@
       color: #FFFFFF;
       line-height: 1.2;
     }
-
     .pub-qty {
       min-width: 24px;
       height: 24px;
@@ -433,26 +332,10 @@
       background: var(--pub-c);
       color: var(--pub-qty-text);
     }
+    .pub-qty.multi { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45); filter: brightness(1.08); }
 
-    .pub-qty.multi {
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
-      filter: brightness(1.08);
-    }
-
-    .route-controls {
-      margin-bottom: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-
-    .controls-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
+    .route-controls { margin-bottom: 12px; display: flex; flex-direction: column; gap: 9px; }
+    .controls-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .controls-row::-webkit-scrollbar { display: none; }
 
     .day-pill {
@@ -466,11 +349,7 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .day-pill.active {
-      background: var(--blue);
-      color: #FFFFFF;
-      border-color: var(--blue);
-    }
+    .day-pill.active { background: var(--blue); color: #FFFFFF; border-color: var(--blue); }
 
     .search-wrap { position: relative; }
     .search-input {
@@ -531,17 +410,9 @@
       padding: 10px;
       margin-bottom: 12px;
     }
-    .new-zone-hint {
-      font-size: 12.5px;
-      color: #86EFAC;
-      margin-bottom: 8px;
-    }
+    .new-zone-hint { font-size: 12.5px; color: #86EFAC; margin-bottom: 8px; }
 
-    .cards-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+    .cards-list { display: flex; flex-direction: column; gap: 10px; }
 
     .swipe-wrapper {
       position: relative;
@@ -550,12 +421,7 @@
       touch-action: pan-y;
       transition: opacity 200ms ease-out, transform 200ms ease-out;
     }
-
-    .swipe-wrapper.collapsing {
-      opacity: 0;
-      transform: scale(0.96);
-      pointer-events: none;
-    }
+    .swipe-wrapper.collapsing { opacity: 0; transform: scale(0.96); pointer-events: none; }
 
     .swipe-bg {
       position: absolute;
@@ -572,7 +438,6 @@
     }
     .swipe-bg-edit { color: #93C5FD; opacity: 0; transition: opacity 150ms ease-out; }
     .swipe-bg-missed { color: #FCA5A5; opacity: 0; transition: opacity 150ms ease-out; }
-
     .swipe-wrapper.swiping-left .swipe-bg { background: rgba(239, 68, 68, 0.24); border: 1px solid rgba(239, 68, 68, 0.5); }
     .swipe-wrapper.swiping-left .swipe-bg-missed { opacity: 1; }
     .swipe-wrapper.swiping-right .swipe-bg { background: rgba(37, 99, 235, 0.24); border: 1px solid rgba(37, 99, 235, 0.55); }
@@ -591,43 +456,13 @@
       user-select: none;
       -webkit-user-select: none;
     }
+    .client-card.card-mag { background: var(--mag-bg); border-left: 4px solid var(--mag-border); }
+    .client-card.card-monde-mag { background: var(--monde-mag-bg); border-left: 4px solid var(--monde-mag-border); }
+    .client-card.is-missed { opacity: 0.55; border-color: rgba(239, 68, 68, 0.6); }
+    .client-card.dragging { opacity: 0.95; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65); border-color: var(--blue); z-index: 50; }
+    .drop-indicator { height: 3px; border-radius: 3px; background: var(--blue); margin: 2px 6px; }
 
-    .client-card.card-mag {
-      background: var(--mag-bg);
-      border-left: 4px solid var(--mag-border);
-    }
-
-    .client-card.card-monde-mag {
-      background: var(--monde-mag-bg);
-      border-left: 4px solid var(--monde-mag-border);
-    }
-
-    .client-card.is-missed {
-      opacity: 0.55;
-      border-color: rgba(239, 68, 68, 0.6);
-    }
-
-    .client-card.dragging {
-      opacity: 0.95;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
-      border-color: var(--blue);
-      z-index: 50;
-    }
-
-    .drop-indicator {
-      height: 3px;
-      border-radius: 3px;
-      background: var(--blue);
-      margin: 2px 6px;
-    }
-
-    .card-street-row {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      width: 100%;
-    }
-
+    .card-street-row { display: flex; align-items: center; gap: 7px; width: 100%; }
     .house-badge {
       flex-shrink: 0;
       background: var(--blue);
@@ -638,7 +473,6 @@
       border-radius: 9px;
       line-height: 1.1;
     }
-
     .street-pill {
       flex: 1;
       min-width: 0;
@@ -654,7 +488,6 @@
       text-overflow: ellipsis;
       line-height: 1.15;
     }
-
     .door-pill {
       flex-shrink: 0;
       display: inline-flex;
@@ -670,7 +503,6 @@
       color: #FFFFFF;
       line-height: 1.1;
     }
-
     .map-pin-btn {
       flex-shrink: 0;
       width: 34px;
@@ -685,7 +517,6 @@
       text-decoration: none;
       cursor: pointer;
     }
-
     .drag-handle {
       flex-shrink: 0;
       width: 34px;
@@ -712,21 +543,8 @@
       justify-content: space-between;
       gap: 7px;
     }
-
-    .client-identity {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-
-    .client-icon {
-      flex-shrink: 0;
-      color: var(--text-muted);
-      display: inline-flex;
-      align-items: center;
-    }
-
+    .client-identity { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+    .client-icon { flex-shrink: 0; color: var(--text-muted); display: inline-flex; align-items: center; }
     .client-name {
       font-size: 15.5px;
       font-weight: 800;
@@ -736,7 +554,6 @@
       line-height: 1.25;
       word-break: break-word;
     }
-
     .inline-note-pill {
       margin-left: auto;
       font-size: 13px;
@@ -748,7 +565,6 @@
       padding: 3px 10px;
       line-height: 1.3;
     }
-
     .missed-inline-pill {
       font-size: 12px;
       font-weight: 700;
@@ -758,7 +574,6 @@
       border-radius: 99px;
       padding: 3px 9px;
     }
-
     .new-badge {
       flex-shrink: 0;
       background: var(--success);
@@ -768,7 +583,6 @@
       padding: 3px 8px;
       border-radius: 99px;
     }
-
     .inline-alert-bar {
       background: rgba(239, 68, 68, 0.18);
       border: 1px solid rgba(239, 68, 68, 0.45);
@@ -778,7 +592,6 @@
       font-size: 13px;
       line-height: 1.35;
     }
-
     .small-btn {
       flex-shrink: 0;
       padding: 6px 10px;
@@ -872,7 +685,6 @@
       padding: 0 14px;
       pointer-events: none;
     }
-
     .bottom-nav {
       pointer-events: auto;
       width: 100%;
@@ -890,13 +702,11 @@
       padding: 0 8px;
       transition: transform 220ms ease-out, opacity 220ms ease-out;
     }
-
     .bottom-nav.nav-hidden {
       transform: translateY(calc(100% + 28px));
       opacity: 0;
       pointer-events: none;
     }
-
     .nav-item {
       position: relative;
       flex: 1;
@@ -915,13 +725,7 @@
       border-radius: 999px;
     }
     .nav-item.active { color: #60A5FA; }
-
-    .nav-icon-wrap {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
+    .nav-icon-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; }
     .nav-badge {
       position: absolute;
       top: -5px;
@@ -965,13 +769,7 @@
       color: var(--text-muted);
     }
 
-    .profile-row {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin-bottom: 12px;
-    }
-
+    .profile-row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
     .profile-avatar-btn {
       position: relative;
       width: 68px;
@@ -988,11 +786,7 @@
       color: var(--text-muted);
       padding: 0;
     }
-    .profile-avatar-btn img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    .profile-avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
 
     .modal-backdrop {
       position: fixed;
@@ -1016,24 +810,11 @@
       padding: 16px 16px calc(20px + var(--safe-bottom));
       animation: slideUp 180ms ease-out;
     }
-
-    .sheet-handle {
-      width: 42px;
-      height: 4px;
-      border-radius: 99px;
-      background: var(--border);
-      margin: 0 auto 12px;
-    }
-
+    .sheet-handle { width: 42px; height: 4px; border-radius: 99px; background: var(--border); margin: 0 auto 12px; }
     .sheet-title { font-size: 18px; font-weight: 800; margin: 0 0 4px; }
     .sheet-sub { font-size: 13.5px; color: var(--text-muted); margin: 0 0 14px; }
 
-    .reason-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
+    .reason-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .reason-btn {
       padding: 13px 10px;
       border-radius: 12px;
@@ -1045,26 +826,10 @@
       cursor: pointer;
       text-align: center;
     }
-    .reason-btn.selected {
-      border-color: var(--danger);
-      background: var(--danger-soft);
-      color: #FECACA;
-    }
+    .reason-btn.selected { border-color: var(--danger); background: var(--danger-soft); color: #FECACA; }
 
-    .form-grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 9px;
-    }
-
-    .field-label {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--text-muted);
-      margin: 11px 0 5px;
-    }
-
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .field-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin: 11px 0 5px; }
     .text-input, .select-input {
       width: 100%;
       background: var(--bg);
@@ -1077,11 +842,7 @@
     }
     .text-input:focus, .select-input:focus { border-color: var(--blue); }
 
-    .sheet-footer {
-      margin-top: 15px;
-      display: flex;
-      gap: 8px;
-    }
+    .sheet-footer { margin-top: 15px; display: flex; gap: 8px; }
     .btn {
       flex: 1;
       padding: 12px 14px;
@@ -1108,18 +869,9 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .lang-opt.active {
-      background: rgba(37, 99, 235, 0.24);
-      border-color: var(--blue);
-      color: #DBEAFE;
-    }
+    .lang-opt.active { background: rgba(37, 99, 235, 0.24); border-color: var(--blue); color: #DBEAFE; }
 
-    .empty-state {
-      text-align: center;
-      padding: 36px 16px;
-      color: var(--text-muted);
-      font-size: 14px;
-    }
+    .empty-state { text-align: center; padding: 36px 16px; color: var(--text-muted); font-size: 14px; }
 
     .toast {
       position: fixed;
@@ -1143,11 +895,7 @@
       max-width: 92vw;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-      pointer-events: auto;
-    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
     .toast-undo-btn {
       background: var(--blue);
       color: #FFFFFF;
@@ -1310,14 +1058,17 @@
 
       <div class="form-grid-2">
         <div>
-          <label class="field-label" for="cErEdition" id="lblErEdition">ER Edition (optional)</label>
-          <input id="cErEdition" class="text-input" type="text" placeholder="ici Besançon" />
+          <label class="field-label" for="cDays" id="lblDays">ER Days (LMMJVSD)</label>
+          <input id="cDays" class="text-input" type="text" placeholder="LMMJVS" />
         </div>
         <div>
-          <label class="field-label" for="cDays" id="lblDays">Active Days</label>
-          <input id="cDays" class="text-input" type="text" placeholder="LMMJVSD" />
+          <label class="field-label" for="cMondeDays" id="lblMondeDays">Le Monde Days</label>
+          <input id="cMondeDays" class="text-input" type="text" placeholder="LMMJVSD (optional)" />
         </div>
       </div>
+
+      <label class="field-label" for="cErEdition" id="lblErEdition">ER Edition (optional)</label>
+      <input id="cErEdition" class="text-input" type="text" placeholder="ici Besançon" />
 
       <div class="form-grid-2">
         <div>
@@ -1594,6 +1345,7 @@
             magazines: '',
             mag_day: '',
             days: 'LMMJVSD',
+            monde_days: '',
             door_code: '',
             note: 'From email',
             status: 'New',
@@ -1610,7 +1362,8 @@
             monde_qty: 1,
             magazines: 'TV7:1, Telecable:1',
             mag_day: 'Mon',
-            days: 'LMMJVSD',
+            days: 'LMMJVS',
+            monde_days: 'LMMJVSD',
             door_code: '1315',
             note: 'Brasserie fenêtre',
             status: 'Active',
@@ -1628,6 +1381,7 @@
             magazines: '',
             mag_day: '',
             days: 'LMMJV',
+            monde_days: 'LMMJV',
             door_code: '4480B',
             note: 'Accueil rez-de-chaussée',
             status: 'Active',
@@ -1645,6 +1399,7 @@
             magazines: 'Paris Match:1, Elle:1',
             mag_day: 'Thu',
             days: 'LMMJVSD',
+            monde_days: '',
             door_code: '',
             note: 'Boîte à gauche de la vitrine',
             status: 'Active',
@@ -1662,6 +1417,7 @@
             magazines: 'Le Point:2, Marianne:1, Maxi:1',
             mag_day: 'Thu',
             days: 'LMMJV',
+            monde_days: 'MMJVSD',
             door_code: '9021*',
             note: 'Cour intérieure',
             status: 'Active',
@@ -1760,9 +1516,7 @@
       }
 
       function formatHHMM(date) {
-        const h = String(date.getHours()).padStart(2, '0');
-        const m = String(date.getMinutes()).padStart(2, '0');
-        return `${h}:${m}`;
+        return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
       }
 
       function messageKey(m) {
@@ -1779,8 +1533,7 @@
       }
 
       function markAllMessagesSeen() {
-        const keys = state.messages.map(messageKey);
-        localStorage.setItem(LS.SEEN_MSGS, JSON.stringify(keys));
+        localStorage.setItem(LS.SEEN_MSGS, JSON.stringify(state.messages.map(messageKey)));
       }
 
       function formatMessageDisplay(m) {
@@ -1927,11 +1680,8 @@
             const nav = document.getElementById('bottomNav');
             const y = window.scrollY;
             const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
-            if (y < 40 || atBottom || y < lastScrollY - 8) {
-              nav.classList.remove('nav-hidden');
-            } else if (y > lastScrollY + 18) {
-              nav.classList.add('nav-hidden');
-            }
+            if (y < 40 || atBottom || y < lastScrollY - 8) nav.classList.remove('nav-hidden');
+            else if (y > lastScrollY + 18) nav.classList.add('nav-hidden');
             lastScrollY = y;
             scrollTicking = false;
           });
@@ -1995,20 +1745,52 @@
         return 'pub-other';
       }
 
-      function getClientPills(client) {
+      function isErActiveOnDay(client, dayIdx) {
+        if (!(Number(client.er_qty) > 0)) return false;
+        return parseDaysMask(client.days)[dayIdx];
+      }
+
+      function isMondeActiveOnDay(client, dayIdx) {
+        if (!(Number(client.monde_qty) > 0)) return false;
+        const mDays = String(client.monde_days || '').trim();
+        return parseDaysMask(mDays || client.days)[dayIdx];
+      }
+
+      function isMagActiveOnDay(client, dayIdx, batchFilter = null) {
+        if (parseMagazines(client.magazines).length === 0) return false;
+        const rawMagDay = String(client.mag_day || '').trim().toLowerCase();
+        if (batchFilter) return rawMagDay.includes(batchFilter.toLowerCase());
+        if (!rawMagDay) return parseDaysMask(client.days)[dayIdx];
+        const dayKey = I18N.en.daysShort[dayIdx].toLowerCase();
+        return rawMagDay.includes(dayKey);
+      }
+
+      function isClientActiveOnDay(client, dayIdx) {
+        return (
+          isErActiveOnDay(client, dayIdx) ||
+          isMondeActiveOnDay(client, dayIdx) ||
+          isMagActiveOnDay(client, dayIdx, null)
+        );
+      }
+
+      function getClientPills(client, dayIdx = state.selectedDay, batchFilter = state.activeBatchFilter) {
         const pills = [];
-        if (Number(client.er_qty) > 0) {
+        const showNewspapers = !batchFilter;
+
+        if (showNewspapers && isErActiveOnDay(client, dayIdx)) {
           const isIci = Boolean(client.er_edition && client.er_edition.trim());
           const label = isIci ? client.er_edition.trim() : "L'Est Républicain";
           pills.push({ label, qty: Number(client.er_qty), cls: isIci ? 'pub-ici' : 'pub-er' });
         }
-        if (Number(client.monde_qty) > 0) {
+        if (showNewspapers && isMondeActiveOnDay(client, dayIdx)) {
           pills.push({ label: 'Le Monde', qty: Number(client.monde_qty), cls: 'pub-monde' });
         }
-        parseMagazines(client.magazines).forEach((m) => {
-          const label = canonicalPubLabel(m.name);
-          pills.push({ label, qty: m.qty, cls: getPubClass(label) });
-        });
+        if (isMagActiveOnDay(client, dayIdx, batchFilter)) {
+          parseMagazines(client.magazines).forEach((m) => {
+            const label = canonicalPubLabel(m.name);
+            pills.push({ label, qty: m.qty, cls: getPubClass(label) });
+          });
+        }
         return pills;
       }
 
@@ -2154,7 +1936,7 @@
       function getClientsForDay(dayIdx) {
         return state.clients
           .filter((c) => c.status === 'Active')
-          .filter((c) => parseDaysMask(c.days)[dayIdx])
+          .filter((c) => isClientActiveOnDay(c, dayIdx))
           .sort((a, b) => (a.order || 0) - (b.order || 0));
       }
 
@@ -2164,9 +1946,9 @@
           .filter((c) => c.status === 'Active')
           .filter((c) => {
             if (state.activeBatchFilter) {
-              return String(c.mag_day || '').toLowerCase().includes(state.activeBatchFilter.toLowerCase());
+              return isMagActiveOnDay(c, state.selectedDay, state.activeBatchFilter);
             }
-            return parseDaysMask(c.days)[state.selectedDay];
+            return isClientActiveOnDay(c, state.selectedDay);
           })
           .filter((c) => {
             if (!q) return true;
@@ -2180,27 +1962,33 @@
         return state.clients.filter((c) => c.status === 'New');
       }
 
-      function computeBagRows(clients) {
+      function computeBagRows(clients, dayIdx = getTodayIndex()) {
         const totals = { er: 0, ici: 0, monde: 0 };
         clients.forEach((c) => {
-          let erQty = Number(c.er_qty) || 0;
-          if (
-            state.mairieCount !== null &&
-            state.mairieCount !== 18 &&
-            erQty === 18 &&
-            /mairie/i.test(c.name || '')
-          ) {
-            erQty = state.mairieCount;
+          if (isErActiveOnDay(c, dayIdx)) {
+            let erQty = Number(c.er_qty) || 0;
+            if (
+              state.mairieCount !== null &&
+              state.mairieCount !== 18 &&
+              erQty === 18 &&
+              /mairie/i.test(c.name || '')
+            ) {
+              erQty = state.mairieCount;
+            }
+            if (erQty > 0) {
+              if (c.er_edition && c.er_edition.trim()) totals.ici += erQty;
+              else totals.er += erQty;
+            }
           }
-          if (erQty > 0) {
-            if (c.er_edition && c.er_edition.trim()) totals.ici += erQty;
-            else totals.er += erQty;
+          if (isMondeActiveOnDay(c, dayIdx)) {
+            totals.monde += Number(c.monde_qty) || 0;
           }
-          totals.monde += Number(c.monde_qty) || 0;
-          parseMagazines(c.magazines).forEach((m) => {
-            const label = canonicalPubLabel(m.name);
-            totals[label] = (totals[label] || 0) + m.qty;
-          });
+          if (isMagActiveOnDay(c, dayIdx, null)) {
+            parseMagazines(c.magazines).forEach((m) => {
+              const label = canonicalPubLabel(m.name);
+              totals[label] = (totals[label] || 0) + m.qty;
+            });
+          }
         });
 
         const rows = BAG_CATALOG.map((item) => ({
@@ -2332,22 +2120,19 @@
 
         if (state.activeTab === 'settings') {
           const fileInp = document.getElementById('profilePhotoInput');
-          if (fileInp) {
-            fileInp.addEventListener('change', handleProfilePhotoPick);
-          }
+          if (fileInp) fileInp.addEventListener('change', handleProfilePhotoPick);
         }
       }
 
       function renderHomeView(animate) {
         const todayIdx = getTodayIndex();
         const todayClients = getClientsForDay(todayIdx);
-        const bagRows = computeBagRows(todayClients);
+        const bagRows = computeBagRows(todayClients, todayIdx);
         const newClientsCount = getNewClients().length;
 
         const totalStops = todayClients.length;
         const missedCount = state.missedToday.length;
         const progressRatio = totalStops > 0 ? Math.max(0.08, Math.min(1, (totalStops - missedCount) / totalStops)) : 0;
-
         const cls = animate ? 'stagger-card' : '';
 
         return `
@@ -2479,11 +2264,27 @@
       }
 
       function renderClientCardHtml(client, isNewSection, staggerIdx) {
-        const isMag = hasMagazines(client);
-        const hasMonde = Number(client.monde_qty) > 0;
-        const cardVariant = isMag && hasMonde ? 'card-monde-mag' : isMag ? 'card-mag' : '';
+        const isMagToday = isNewSection
+          ? hasMagazines(client)
+          : isMagActiveOnDay(client, state.selectedDay, state.activeBatchFilter);
+        const hasMondeToday = isNewSection
+          ? Number(client.monde_qty) > 0
+          : !state.activeBatchFilter && isMondeActiveOnDay(client, state.selectedDay);
+        const cardVariant = isMagToday && hasMondeToday ? 'card-monde-mag' : isMagToday ? 'card-mag' : '';
         const missedEntry = state.missedToday.find((m) => m.id === client.id);
-        const pills = getClientPills(client);
+        const pills = isNewSection
+          ? [
+              ...(Number(client.er_qty) > 0
+                ? [{ label: client.er_edition || "L'Est Républicain", qty: Number(client.er_qty), cls: client.er_edition ? 'pub-ici' : 'pub-er' }]
+                : []),
+              ...(Number(client.monde_qty) > 0 ? [{ label: 'Le Monde', qty: Number(client.monde_qty), cls: 'pub-monde' }] : []),
+              ...parseMagazines(client.magazines).map((m) => {
+                const label = canonicalPubLabel(m.name);
+                return { label, qty: m.qty, cls: getPubClass(label) };
+              }),
+            ]
+          : getClientPills(client, state.selectedDay, state.activeBatchFilter);
+
         const showHandle = isNewSection || state.reorderMode;
         const doorCode = cleanDoorCode(client.door_code);
         const isBiz = isBusinessName(client.name);
@@ -2949,6 +2750,7 @@
         document.getElementById('cMondeQty').value = client ? Number(client.monde_qty) || 0 : 0;
         document.getElementById('cErEdition').value = client ? client.er_edition || '' : '';
         document.getElementById('cDays').value = client ? client.days || 'LMMJVSD' : 'LMMJVSD';
+        document.getElementById('cMondeDays').value = client ? client.monde_days || '' : '';
         document.getElementById('cMagazines').value = client ? client.magazines || '' : '';
         document.getElementById('cMagDay').value = client ? client.mag_day || '' : '';
 
@@ -2966,6 +2768,7 @@
           monde_qty: Math.max(0, Number(document.getElementById('cMondeQty').value) || 0),
           er_edition: document.getElementById('cErEdition').value.trim(),
           days: document.getElementById('cDays').value.trim().toUpperCase() || 'LMMJVSD',
+          monde_days: document.getElementById('cMondeDays').value.trim().toUpperCase(),
           magazines: document.getElementById('cMagazines').value.trim(),
           mag_day: document.getElementById('cMagDay').value.trim(),
         };

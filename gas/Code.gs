@@ -40,6 +40,7 @@ const HEADERS = {
     'magazines',
     'mag_day',
     'days',
+    'monde_days',
     'door_code',
     'note',
     'status',
@@ -50,10 +51,6 @@ const HEADERS = {
   Mag_Status: ['week_start', 'batch', 'status', 'delivered_date'],
   Config: ['key', 'value', 'description'],
 };
-
-/* ============================================================================
- * 1. ONE-CLICK SETUP HELPERS
- * ========================================================================== */
 
 function setupMasterSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -73,6 +70,17 @@ function setupMasterSheet() {
       headerRange.setFontWeight('bold');
       headerRange.setBackground('#e8eaed');
       sheet.setFrozenRows(1);
+    } else if (tabName === CONFIG.SHEETS.CLIENTS) {
+      const existingHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((v) => String(v).trim());
+      cols.forEach((colName) => {
+        if (existingHeaders.indexOf(colName) === -1) {
+          const nextCol = sheet.getLastColumn() + 1;
+          const cell = sheet.getRange(1, nextCol);
+          cell.setValue(colName);
+          cell.setFontWeight('bold');
+          cell.setBackground('#e8eaed');
+        }
+      });
     }
   });
 
@@ -87,23 +95,13 @@ function ensureDefaultConfig_(ss) {
 
   const existing = readRecords_(sheet);
   const defaults = [
-    [
-      'tour_names',
-      CONFIG.DEFAULT_TOURS.join(', '),
-      'Comma-separated tour names to parse from Message coiffe emails',
-    ],
-    [
-      'sender_email',
-      CONFIG.DEFAULT_SENDER_EMAIL,
-      'Sender email address for daily Message coiffe emails',
-    ],
+    ['tour_names', CONFIG.DEFAULT_TOURS.join(', '), 'Comma-separated tour names to parse from Message coiffe emails'],
+    ['sender_email', CONFIG.DEFAULT_SENDER_EMAIL, 'Sender email address for daily Message coiffe emails'],
   ];
 
   defaults.forEach(([key, value, description]) => {
     const found = existing.some((r) => String(r.key || '').trim() === key);
-    if (!found) {
-      sheet.appendRow([key, value, description]);
-    }
+    if (!found) sheet.appendRow([key, value, description]);
   });
 }
 
@@ -119,10 +117,7 @@ function readAppConfig_(ss) {
 
   const rawTours = map.tour_names || '';
   const tours = rawTours
-    ? rawTours
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean)
+    ? rawTours.split(',').map((t) => t.trim()).filter(Boolean)
     : CONFIG.DEFAULT_TOURS.slice();
 
   const senderEmail = map.sender_email || CONFIG.DEFAULT_SENDER_EMAIL;
@@ -152,9 +147,7 @@ function upsertConfigValue_(ss, key, value, description) {
 function installDailyTrigger() {
   const triggers = ScriptApp.getProjectTriggers();
   triggers.forEach((t) => {
-    if (t.getHandlerFunction() === 'parseDailyEmail') {
-      ScriptApp.deleteTrigger(t);
-    }
+    if (t.getHandlerFunction() === 'parseDailyEmail') ScriptApp.deleteTrigger(t);
   });
 
   ScriptApp.newTrigger('parseDailyEmail')
@@ -166,10 +159,6 @@ function installDailyTrigger() {
 
   Logger.log('Daily 18:00 Europe/Paris trigger installed for parseDailyEmail.');
 }
-
-/* ============================================================================
- * 2. WEB APP ENDPOINTS (doGet / doPost)
- * ========================================================================== */
 
 function doGet(e) {
   try {
@@ -197,6 +186,7 @@ function doGet(e) {
           magazines: String(c.magazines || '').trim(),
           mag_day: String(c.mag_day || '').trim(),
           days: String(c.days || 'LMMJVSD').trim(),
+          monde_days: String(c.monde_days || '').trim(),
           door_code: String(c.door_code || '').trim(),
           note: String(c.note || '').trim(),
           status: normalizeStatus_(c.status) || 'Active',
@@ -407,23 +397,26 @@ function handleAddClient_(ss, body) {
   const order = c.order !== undefined && c.order !== '' ? Number(c.order) : maxOrder + 10;
   const status = normalizeStatus_(c.status || 'Active');
 
-  sheet.appendRow([
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((h) => String(h).trim());
+  const rowObj = {
     id,
     order,
-    String(c.street || '').trim(),
-    String(c.number || '').trim(),
-    String(c.name || '').trim(),
-    Number(c.er_qty) || 0,
-    String(c.er_edition || '').trim(),
-    Number(c.monde_qty) || 0,
-    String(c.magazines || '').trim(),
-    String(c.mag_day || '').trim(),
-    String(c.days || 'LMMJVSD').trim(),
-    String(c.door_code || '').trim(),
-    String(c.note || '').trim(),
+    street: String(c.street || '').trim(),
+    number: String(c.number || '').trim(),
+    name: String(c.name || '').trim(),
+    er_qty: Number(c.er_qty) || 0,
+    er_edition: String(c.er_edition || '').trim(),
+    monde_qty: Number(c.monde_qty) || 0,
+    magazines: String(c.magazines || '').trim(),
+    mag_day: String(c.mag_day || '').trim(),
+    days: String(c.days || 'LMMJVSD').trim(),
+    monde_days: String(c.monde_days || '').trim(),
+    door_code: String(c.door_code || '').trim(),
+    note: String(c.note || '').trim(),
     status,
-    String(c.email_alert || '').trim(),
-  ]);
+    email_alert: String(c.email_alert || '').trim(),
+  };
+  sheet.appendRow(headers.map((h) => (rowObj[h] !== undefined ? rowObj[h] : '')));
 
   return { ok: true, id, order };
 }
@@ -454,6 +447,7 @@ function handleUpdateClient_(ss, body) {
     'magazines',
     'mag_day',
     'days',
+    'monde_days',
     'door_code',
     'note',
     'status',
@@ -553,10 +547,6 @@ function handleDismissMessagePin_(ss, body) {
   }
   return { ok: true };
 }
-
-/* ============================================================================
- * 3. DAILY 6:00 PM GMAIL PARSER
- * ========================================================================== */
 
 function parseDailyEmail() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -857,12 +847,14 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
   const numIdx = headers.indexOf('number');
   const nameIdx = headers.indexOf('name');
   const mondeIdx = headers.indexOf('monde_qty');
+  const mondeDaysIdx = headers.indexOf('monde_days');
   const statusIdx = headers.indexOf('status');
 
   if (mondeIdx === -1) return { updated: 0, cleared: 0, added: 0 };
 
   const data = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastCol).getValues();
   const matchedRows = {};
+  const matchedDays = {};
   const unmatched = [];
 
   mondeEntries.forEach((entry) => {
@@ -899,6 +891,7 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
 
     if (foundRow !== -1) {
       matchedRows[foundRow] = (matchedRows[foundRow] || 0) + entry.qty;
+      if (entry.days) matchedDays[foundRow] = entry.days;
     } else {
       unmatched.push(entry);
     }
@@ -917,6 +910,12 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
       if (currentMonde !== nextQty) {
         sheet.getRange(rowNum, mondeIdx + 1).setValue(nextQty);
       }
+      if (mondeDaysIdx !== -1 && matchedDays[rowNum]) {
+        const curMondeDays = String(data[i][mondeDaysIdx] || '').trim();
+        if (!curMondeDays) {
+          sheet.getRange(rowNum, mondeDaysIdx + 1).setValue(matchedDays[rowNum]);
+        }
+      }
       updated++;
     } else if (currentMonde > 0 && !isStopped) {
       sheet.getRange(rowNum, mondeIdx + 1).setValue(0);
@@ -926,23 +925,25 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
 
   let added = 0;
   unmatched.forEach((entry) => {
-    sheet.appendRow([
-      entry.id || 'monde_' + new Date().getTime(),
-      0,
-      entry.street,
-      entry.number,
-      entry.name,
-      0,
-      '',
-      entry.qty,
-      '',
-      '',
-      entry.days || 'MMJVSD',
-      '',
-      'From email (Le Monde)',
-      'New',
-      '',
-    ]);
+    const rowObj = {
+      id: entry.id || 'monde_' + new Date().getTime(),
+      order: 0,
+      street: entry.street,
+      number: entry.number,
+      name: entry.name,
+      er_qty: 0,
+      er_edition: '',
+      monde_qty: entry.qty,
+      magazines: '',
+      mag_day: '',
+      days: entry.days || 'MMJVSD',
+      monde_days: entry.days || 'MMJVSD',
+      door_code: '',
+      note: 'From email (Le Monde)',
+      status: 'New',
+      email_alert: '',
+    };
+    sheet.appendRow(headers.map((h) => (rowObj[h] !== undefined ? rowObj[h] : '')));
     added++;
   });
 
@@ -1065,23 +1066,26 @@ function appendNewClient_(ss, sub) {
     return false;
   }
 
-  sheet.appendRow([
-    sub.id,
-    0,
-    sub.street,
-    sub.number,
-    sub.name,
-    sub.er_qty,
-    '',
-    sub.monde_qty,
-    '',
-    '',
-    sub.days,
-    '',
-    sub.note,
-    'New',
-    '',
-  ]);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((h) => String(h).trim());
+  const rowObj = {
+    id: sub.id,
+    order: 0,
+    street: sub.street,
+    number: sub.number,
+    name: sub.name,
+    er_qty: sub.er_qty,
+    er_edition: '',
+    monde_qty: sub.monde_qty,
+    magazines: '',
+    mag_day: '',
+    days: sub.days,
+    monde_days: sub.monde_qty > 0 ? sub.days : '',
+    door_code: '',
+    note: sub.note,
+    status: 'New',
+    email_alert: '',
+  };
+  sheet.appendRow(headers.map((h) => (rowObj[h] !== undefined ? rowObj[h] : '')));
   return true;
 }
 
@@ -1106,10 +1110,6 @@ function sendNtfyAlert_(title, message, priority) {
   });
 }
 
-/* ============================================================================
- * 4. INTERNAL UTILITIES
- * ========================================================================== */
-
 function ensureCurrentWeekMagStatus_(ss) {
   const sheet = ss.getSheetByName(CONFIG.SHEETS.MAG_STATUS);
   if (!sheet) return;
@@ -1122,9 +1122,7 @@ function ensureCurrentWeekMagStatus_(ss) {
     const exists = records.some(
       (r) => formatDateValue_(r.week_start) === weekStart && String(r.batch || '').trim() === batch
     );
-    if (!exists) {
-      sheet.appendRow([weekStart, batch, 'Pending', '']);
-    }
+    if (!exists) sheet.appendRow([weekStart, batch, 'Pending', '']);
   });
 }
 
@@ -1178,9 +1176,7 @@ function getMondayIso_(date) {
 
 function formatDateValue_(val) {
   if (!val) return '';
-  if (val instanceof Date) {
-    return Utilities.formatDate(val, CONFIG.TIMEZONE, 'yyyy-MM-dd');
-  }
+  if (val instanceof Date) return Utilities.formatDate(val, CONFIG.TIMEZONE, 'yyyy-MM-dd');
   return String(val).trim();
 }
 

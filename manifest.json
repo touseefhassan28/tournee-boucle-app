@@ -1,0 +1,19 @@
+{
+  "name": "Tournée Boucle",
+  "short_name": "Tournée",
+  "description": "Offline-first daily newspaper and magazine delivery route app for Besançon Boucle.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#18191A",
+  "theme_color": "#18191A",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

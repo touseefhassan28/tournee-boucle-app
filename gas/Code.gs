@@ -260,6 +260,22 @@ function doPost(e) {
       return jsonResponse_(handleUpdateMagStatus_(ss, body));
     }
 
+    if (action === 'addClient') {
+      return jsonResponse_(handleAddClient_(ss, body));
+    }
+
+    if (action === 'updateClient') {
+      return jsonResponse_(handleUpdateClient_(ss, body));
+    }
+
+    if (action === 'stopClient') {
+      return jsonResponse_(handleStopClient_(ss, body));
+    }
+
+    if (action === 'undoStopClient') {
+      return jsonResponse_(handleUndoStopClient_(ss, body));
+    }
+
     if (action === 'dismissAlert') {
       return jsonResponse_(handleDismissMessagePin_(ss, body));
     }
@@ -389,6 +405,155 @@ function handleUpdateMagStatus_(ss, body) {
   return { ok: true, week_start: weekStart, batch, status, delivered_date: deliveredDate };
 }
 
+function handleAddClient_(ss, body) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.CLIENTS);
+  if (!sheet) throw new Error('Clients sheet not found');
+
+  const c = body.client || body;
+  const existing = readRecords_(sheet);
+  const maxOrder = existing.reduce((m, r) => Math.max(m, Number(r.order) || 0), 0);
+
+  const id = String(c.id || 'c_' + new Date().getTime()).trim();
+  const order = c.order !== undefined && c.order !== '' ? Number(c.order) : maxOrder + 10;
+  const status = normalizeStatus_(c.status || 'Active');
+
+  sheet.appendRow([
+    id,
+    order,
+    String(c.street || '').trim(),
+    String(c.number || '').trim(),
+    String(c.name || '').trim(),
+    Number(c.er_qty) || 0,
+    String(c.er_edition || '').trim(),
+    Number(c.monde_qty) || 0,
+    String(c.magazines || '').trim(),
+    String(c.mag_day || '').trim(),
+    String(c.days || 'LMMJVSD').trim(),
+    String(c.door_code || '').trim(),
+    String(c.note || '').trim(),
+    status,
+    String(c.email_alert || '').trim(),
+  ]);
+
+  return { ok: true, id, order };
+}
+
+function handleUpdateClient_(ss, body) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.CLIENTS);
+  if (!sheet) throw new Error('Clients sheet not found');
+
+  const c = body.client || body;
+  const targetId = String(c.id || '').trim();
+  if (!targetId) throw new Error('Missing client id');
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { ok: false, error: 'Clients sheet is empty' };
+
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h).trim());
+  const idIdx = headers.indexOf('id');
+  const data = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+
+  const editableFields = [
+    'street',
+    'number',
+    'name',
+    'er_qty',
+    'er_edition',
+    'monde_qty',
+    'magazines',
+    'mag_day',
+    'days',
+    'door_code',
+    'note',
+    'status',
+    'email_alert',
+  ];
+
+  for (let i = 0; i < data.length; i++) {
+    if (String(data[i][idIdx] || '').trim() !== targetId) continue;
+    const rowNum = i + 2;
+    const rowVals = data[i].slice();
+
+    editableFields.forEach((field) => {
+      const colIdx = headers.indexOf(field);
+      if (colIdx === -1 || c[field] === undefined) return;
+      if (field === 'er_qty' || field === 'monde_qty') {
+        rowVals[colIdx] = Number(c[field]) || 0;
+      } else if (field === 'status') {
+        rowVals[colIdx] = normalizeStatus_(c[field]);
+      } else {
+        rowVals[colIdx] = String(c[field] || '').trim();
+      }
+    });
+
+    sheet.getRange(rowNum, 1, 1, lastCol).setValues([rowVals]);
+    const statusIdx = headers.indexOf('status');
+    if (statusIdx !== -1) {
+      if (normalizeStatus_(rowVals[statusIdx]) === 'Stopped') {
+        sheet.getRange(rowNum, 1, 1, lastCol).setBackground(CONFIG.STOPPED_ROW_COLOR);
+      } else {
+        sheet.getRange(rowNum, 1, 1, lastCol).setBackground(null);
+      }
+    }
+    return { ok: true, id: targetId };
+  }
+
+  return { ok: false, error: 'Client not found: ' + targetId };
+}
+
+function handleStopClient_(ss, body) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.CLIENTS);
+  if (!sheet) throw new Error('Clients sheet not found');
+
+  const targetId = String(body.id || '').trim();
+  if (!targetId) throw new Error('Missing client id');
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { ok: false, error: 'Clients sheet is empty' };
+
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h).trim());
+  const idIdx = headers.indexOf('id');
+  const statusIdx = headers.indexOf('status');
+  const data = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+
+  for (let i = 0; i < data.length; i++) {
+    if (String(data[i][idIdx] || '').trim() !== targetId) continue;
+    const rowNum = i + 2;
+    if (statusIdx !== -1) sheet.getRange(rowNum, statusIdx + 1).setValue('Stopped');
+    sheet.getRange(rowNum, 1, 1, lastCol).setBackground(CONFIG.STOPPED_ROW_COLOR);
+    return { ok: true, id: targetId, status: 'Stopped' };
+  }
+  return { ok: false, error: 'Client not found: ' + targetId };
+}
+
+function handleUndoStopClient_(ss, body) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.CLIENTS);
+  if (!sheet) throw new Error('Clients sheet not found');
+
+  const targetId = String(body.id || '').trim();
+  if (!targetId) throw new Error('Missing client id');
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { ok: false, error: 'Clients sheet is empty' };
+
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h).trim());
+  const idIdx = headers.indexOf('id');
+  const statusIdx = headers.indexOf('status');
+  const data = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+
+  for (let i = 0; i < data.length; i++) {
+    if (String(data[i][idIdx] || '').trim() !== targetId) continue;
+    const rowNum = i + 2;
+    if (statusIdx !== -1) sheet.getRange(rowNum, statusIdx + 1).setValue('Active');
+    sheet.getRange(rowNum, 1, 1, lastCol).setBackground(null);
+    return { ok: true, id: targetId, status: 'Active' };
+  }
+  return { ok: false, error: 'Client not found: ' + targetId };
+}
+
 function handleDismissMessagePin_(ss, body) {
   const sheet = ss.getSheetByName(CONFIG.SHEETS.MESSAGES);
   if (!sheet) throw new Error('Messages_Log sheet not found');
@@ -443,7 +608,6 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
   tourSections.forEach(({ tour, content }) => {
     const sections = parseTourSections_(content);
 
-    // 1. Messages libres (deduplicated across lines & tours)
     sections.messagesLibres.forEach((frLine) => {
       const key = normalizeKey_(frLine);
       if (!key || seenFreeMessages[key]) return;
@@ -464,14 +628,12 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
       summary.messagesLibres++;
     });
 
-    // 2. Stops: "Fin de l'abonnement NE PLUS SERVIR" & "Début de suspension NE PLUS SERVIR"
     sections.stops.forEach((stop) => {
       if (markClientStopped_(ss, stop)) {
         summary.stops++;
       }
     });
 
-    // 3. Reactivations: "A RELIVRER fin de la suspension / fin de l'adresse temporaire"
     sections.reactivations.forEach((sub) => {
       if (reactivateClient_(ss, sub)) {
         summary.reactivated++;
@@ -481,7 +643,6 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
       }
     });
 
-    // 4. New subscriptions: "NOUVEL ABONNEMENT"
     sections.newSubs.forEach((sub) => {
       if (appendNewClient_(ss, sub)) {
         summary.newSubs++;
@@ -489,7 +650,6 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
     });
   });
 
-  // 5. Optional ntfy.sh push notification (disabled by default when NTFY_TOPIC is empty)
   if (newAlertsForPush.length && CONFIG.NTFY_TOPIC) {
     const payload = newAlertsForPush
       .map((a) => `${a.en}\n---\n${a.fr}`)

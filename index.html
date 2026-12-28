@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#0D1117" />
+  <meta name="theme-color" content="#18191A" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Tournée Boucle</title>
@@ -11,26 +11,26 @@
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <style>
     :root {
-      --bg: #0D1117;
-      --surface: #121417;
-      --surface-2: #181C22;
-      --slate-bar: #1E293B;
-      --border: #242830;
-      --border-soft: #2D333D;
-      --mag-accent: #B48EAD;
-      --text: #F1F5F9;
-      --text-muted: #94A3B8;
-      --text-dim: #64748B;
+      --bg: #18191A;
+      --surface: #242526;
+      --surface-pill: #323438;
+      --border: #3E4042;
+      --mag-bg: #2D223D;
+      --mag-border: #A855F7;
+      --monde-mag-bg: #1B3133;
+      --monde-mag-border: #14B8A6;
+      --text: #F2F3F5;
+      --text-muted: #B0B3B8;
+      --text-dim: #8A8D91;
       --blue: #2563EB;
       --blue-dark: #1D4ED8;
       --danger: #EF4444;
-      --danger-soft: rgba(239, 68, 68, 0.16);
+      --danger-soft: rgba(239, 68, 68, 0.2);
       --success: #22C55E;
       --warn: #F59E0B;
-      --radius: 14px;
+      --radius: 16px;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
-      --nav-h: 64px;
     }
 
     * {
@@ -50,7 +50,7 @@
 
     body {
       padding-top: var(--safe-top);
-      padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 14px);
+      padding-bottom: calc(96px + var(--safe-bottom));
     }
 
     button, input, textarea, select, a {
@@ -74,39 +74,32 @@
     }
 
     @keyframes slideUp {
-      from { transform: translateY(20px); opacity: 0.5; }
+      from { transform: translateY(20px); opacity: 0.6; }
       to { transform: translateY(0); opacity: 1; }
     }
 
-    .view-enter {
-      animation: viewEnter 180ms ease-out both;
-    }
-
-    .stagger-card {
-      animation: cardFadeIn 190ms ease-out both;
-    }
+    .view-enter { animation: viewEnter 180ms ease-out both; }
+    .stagger-card { animation: cardFadeIn 200ms ease-out both; }
 
     .pressable {
-      transition: transform 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
+      transition: transform 150ms ease-out, opacity 150ms ease-out;
     }
-    .pressable:active {
-      transform: scale(0.985);
-    }
+    .pressable:active { transform: scale(0.985); }
 
     @media (prefers-reduced-motion: reduce) {
       .view-enter, .stagger-card, .sheet { animation: none !important; }
-      .pressable, .client-card, .swipe-wrapper, .toast { transition: none !important; }
+      .pressable, .client-card, .swipe-wrapper, .toast, .bottom-nav { transition: none !important; }
     }
 
     .app-header {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(13, 17, 23, 0.92);
+      background: rgba(24, 25, 26, 0.94);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 11px 14px;
+      padding: 10px 14px;
     }
 
     .header-top {
@@ -121,12 +114,21 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       min-width: 0;
     }
 
+    .header-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
     .brand-title {
-      font-size: 17px;
+      font-size: 18px;
       font-weight: 700;
       letter-spacing: -0.2px;
       white-space: nowrap;
@@ -135,8 +137,8 @@
     }
 
     .sync-dot {
-      width: 8px;
-      height: 8px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       background: var(--success);
       flex-shrink: 0;
@@ -156,9 +158,9 @@
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
-      border-radius: 10px;
-      width: 36px;
-      height: 36px;
+      border-radius: 11px;
+      width: 38px;
+      height: 38px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -166,41 +168,46 @@
     }
     .icon-btn.active {
       border-color: var(--blue);
-      background: rgba(37, 99, 235, 0.18);
-      color: #93C5FD;
+      background: rgba(37, 99, 235, 0.24);
+      color: #BFDBFE;
+    }
+    .icon-btn.wake-on {
+      border-color: var(--warn);
+      background: rgba(245, 158, 11, 0.2);
+      color: #FDE68A;
     }
 
     .badge-count {
       position: absolute;
       top: -4px;
       right: -4px;
-      min-width: 17px;
-      height: 17px;
+      min-width: 18px;
+      height: 18px;
       padding: 0 5px;
       border-radius: 99px;
       background: var(--danger);
       color: #fff;
       font-size: 10.5px;
-      font-weight: 700;
+      font-weight: 800;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
     main {
-      padding: 12px 12px 18px;
+      padding: 12px 12px 24px;
       max-width: 680px;
       margin: 0 auto;
     }
 
     .demo-banner {
-      background: rgba(37, 99, 235, 0.12);
-      border: 1px solid rgba(37, 99, 235, 0.35);
-      color: #BFDBFE;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(37, 99, 235, 0.45);
+      color: #DBEAFE;
       border-radius: var(--radius);
       padding: 10px 12px;
       margin-bottom: 12px;
-      font-size: 12.5px;
+      font-size: 13px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -211,10 +218,10 @@
       background: var(--blue);
       border: none;
       color: #fff;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      font-weight: 600;
+      border-radius: 9px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
     }
@@ -222,19 +229,19 @@
     .dash-grid {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
 
     .dash-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 15px;
+      border-radius: 18px;
+      padding: 16px;
     }
 
     .dash-hero {
-      background: linear-gradient(145deg, #161F30 0%, #121417 100%);
-      border-color: rgba(37, 99, 235, 0.38);
+      background: linear-gradient(155deg, #252B3B 0%, #242526 100%);
+      border-color: rgba(37, 99, 235, 0.45);
     }
 
     .dash-card-head {
@@ -246,46 +253,60 @@
     }
 
     .dash-card-title {
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 700;
       color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 7px;
     }
 
     .dash-card-meta {
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--text-muted);
       font-weight: 600;
     }
 
     .hero-day {
-      font-size: 24px;
+      font-size: 26px;
       font-weight: 800;
       letter-spacing: -0.4px;
-      color: #fff;
+      color: #FFFFFF;
       margin-bottom: 4px;
     }
 
     .hero-stats {
-      font-size: 13.5px;
+      font-size: 14px;
       color: var(--text-muted);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--surface-pill);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #2563EB, #14B8A6);
+      transform-origin: left center;
+      transition: transform 220ms ease-out;
     }
 
     .start-route-btn {
       width: 100%;
-      padding: 13px 16px;
-      border-radius: 12px;
+      padding: 14px 16px;
+      border-radius: 13px;
       border: none;
       background: var(--blue);
-      color: #fff;
-      font-size: 15px;
+      color: #FFFFFF;
+      font-size: 16px;
       font-weight: 700;
       cursor: pointer;
       display: flex;
@@ -294,158 +315,135 @@
       gap: 8px;
     }
 
-    .unread-pill {
-      background: var(--danger);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 99px;
+    .last-synced {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
     }
+
+    .bag-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--surface-pill);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .bag-row.zero { opacity: 0.52; }
+
+    .bag-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .bag-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--pub-c, #64748B);
+      flex-shrink: 0;
+    }
+
+    .bag-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bag-qty-box {
+      min-width: 38px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: #FFFFFF;
+    }
+
+    .bag-qty-box.zero {
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .pub-er       { --pub-c: #2563EB; --pub-qty-text: #FFFFFF; }
+    .pub-ici      { --pub-c: #3B82F6; --pub-qty-text: #FFFFFF; }
+    .pub-monde    { --pub-c: #14B8A6; --pub-qty-text: #062825; }
+    .pub-pm       { --pub-c: #FF2D55; --pub-qty-text: #FFFFFF; }
+    .pub-elle     { --pub-c: #EC4899; --pub-qty-text: #FFFFFF; }
+    .pub-tv7      { --pub-c: #06B6D4; --pub-qty-text: #06262E; }
+    .pub-tele     { --pub-c: #F97316; --pub-qty-text: #1F0F03; }
+    .pub-maxi     { --pub-c: #22C55E; --pub-qty-text: #052E16; }
+    .pub-point    { --pub-c: #FACC15; --pub-qty-text: #18191A; }
+    .pub-marianne { --pub-c: #8B5CF6; --pub-qty-text: #FFFFFF; }
+    .pub-art      { --pub-c: #D97706; --pub-qty-text: #FFFFFF; }
+    .pub-other    { --pub-c: #64748B; --pub-qty-text: #FFFFFF; }
 
     .pills-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 7px;
     }
 
     .pub-pill {
       --pub-c: #64748B;
+      --pub-qty-text: #FFFFFF;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 4px 5px 4px 10px;
+      gap: 8px;
+      padding: 5px 6px 5px 12px;
       border-radius: 99px;
-      font-size: 12px;
-      font-weight: 600;
-      background: color-mix(in srgb, var(--pub-c) 14%, #121417);
-      border: 1px solid color-mix(in srgb, var(--pub-c) 42%, transparent);
-      color: #E2E8F0;
+      font-size: 13.5px;
+      font-weight: 700;
+      background: color-mix(in srgb, var(--pub-c) 18%, #242526);
+      border: 1px solid color-mix(in srgb, var(--pub-c) 55%, transparent);
+      color: #FFFFFF;
       line-height: 1.2;
     }
 
     .pub-qty {
-      min-width: 20px;
-      height: 20px;
-      padding: 0 6px;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 7px;
       border-radius: 99px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      font-size: 13px;
       font-weight: 800;
-      background: color-mix(in srgb, var(--pub-c) 32%, #0D1117);
-      color: #F8FAFC;
+      background: var(--pub-c);
+      color: var(--pub-qty-text);
     }
 
     .pub-qty.multi {
-      background: var(--pub-c);
-      color: #FFFFFF;
-      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
-    }
-
-    .pub-er       { --pub-c: #2563EB; }
-    .pub-ici      { --pub-c: #3B82F6; }
-    .pub-monde    { --pub-c: #14B8A6; }
-    .pub-pm       { --pub-c: #E11D48; }
-    .pub-elle     { --pub-c: #A855F7; }
-    .pub-tv7      { --pub-c: #64748B; }
-    .pub-tele     { --pub-c: #F97316; }
-    .pub-maxi     { --pub-c: #06B6D4; }
-    .pub-point    { --pub-c: #EAB308; }
-    .pub-marianne { --pub-c: #EF4444; }
-    .pub-art      { --pub-c: #8B5CF6; }
-    .pub-other    { --pub-c: #64748B; }
-
-    .wallet-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .wallet-card {
-      position: relative;
-      background: linear-gradient(135deg, #271E30 0%, #16141B 100%);
-      border: 1px solid rgba(180, 142, 173, 0.4);
-      border-radius: 14px;
-      padding: 13px 14px;
-      overflow: hidden;
-    }
-    .wallet-card::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 4px;
-      background: var(--mag-accent);
-    }
-    .wallet-card.delivered {
-      background: var(--surface);
-      border-color: var(--border);
-      opacity: 0.78;
-    }
-    .wallet-card.delivered::before { background: var(--success); }
-
-    .wallet-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .wallet-title {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: #F3E8FF;
-    }
-    .wallet-status {
-      font-size: 10.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      padding: 2px 8px;
-      border-radius: 99px;
-      background: rgba(245, 158, 11, 0.16);
-      color: #FCD34D;
-      border: 1px solid rgba(245, 158, 11, 0.35);
-    }
-    .wallet-status.done {
-      background: rgba(34, 197, 94, 0.16);
-      color: #86EFAC;
-      border-color: rgba(34, 197, 94, 0.35);
-    }
-    .wallet-sub {
-      margin-top: 4px;
-      font-size: 12.5px;
-      color: var(--text-muted);
-    }
-    .wallet-actions {
-      margin-top: 10px;
-      display: flex;
-      gap: 8px;
-    }
-    .wallet-btn {
-      flex: 1;
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid rgba(180, 142, 173, 0.38);
-      background: rgba(255, 255, 255, 0.06);
-      color: #fff;
-    }
-    .wallet-btn.primary {
-      background: #B48EAD;
-      color: #121417;
-      border-color: #B48EAD;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+      filter: brightness(1.08);
     }
 
     .route-controls {
       margin-bottom: 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
     }
 
     .controls-row {
@@ -459,44 +457,42 @@
 
     .day-pill {
       flex: 0 0 auto;
-      padding: 6px 12px;
+      padding: 7px 13px;
       border-radius: 99px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text-muted);
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 700;
       cursor: pointer;
     }
     .day-pill.active {
       background: var(--blue);
-      color: #fff;
+      color: #FFFFFF;
       border-color: var(--blue);
     }
 
-    .search-wrap {
-      position: relative;
-    }
+    .search-wrap { position: relative; }
     .search-input {
       width: 100%;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 9px 34px 9px 12px;
-      font-size: 14px;
+      border-radius: 12px;
+      padding: 10px 36px 10px 13px;
+      font-size: 15px;
       color: var(--text);
       outline: none;
     }
     .search-input:focus { border-color: var(--blue); }
     .search-clear {
       position: absolute;
-      right: 8px;
+      right: 9px;
       top: 50%;
       transform: translateY(-50%);
       background: transparent;
       border: none;
       color: var(--text-muted);
-      font-size: 18px;
+      font-size: 20px;
       cursor: pointer;
       display: none;
     }
@@ -506,13 +502,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #231B2B;
-      border: 1px solid var(--mag-accent);
+      background: var(--mag-bg);
+      border: 1px solid var(--mag-border);
       border-radius: 12px;
-      padding: 8px 12px;
+      padding: 9px 12px;
       margin-bottom: 10px;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 13.5px;
+      font-weight: 700;
       color: #F3E8FF;
     }
 
@@ -520,8 +516,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin: 10px 2px 8px;
-      font-size: 11.5px;
+      margin: 10px 2px 9px;
+      font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.6px;
@@ -529,14 +525,14 @@
     }
 
     .new-clients-zone {
-      background: rgba(34, 197, 94, 0.07);
-      border: 1px dashed rgba(34, 197, 94, 0.4);
+      background: rgba(34, 197, 94, 0.1);
+      border: 1px dashed rgba(34, 197, 94, 0.48);
       border-radius: var(--radius);
       padding: 10px;
       margin-bottom: 12px;
     }
     .new-zone-hint {
-      font-size: 12px;
+      font-size: 12.5px;
       color: #86EFAC;
       margin-bottom: 8px;
     }
@@ -544,7 +540,7 @@
     .cards-list {
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 10px;
     }
 
     .swipe-wrapper {
@@ -552,54 +548,63 @@
       border-radius: var(--radius);
       overflow: hidden;
       touch-action: pan-y;
-      transition: opacity 200ms ease-out, max-height 220ms ease-out, margin 220ms ease-out;
-      max-height: 280px;
+      transition: opacity 200ms ease-out, transform 200ms ease-out;
     }
 
     .swipe-wrapper.collapsing {
       opacity: 0;
-      max-height: 0;
-      margin-top: -9px;
+      transform: scale(0.96);
       pointer-events: none;
     }
 
     .swipe-bg {
       position: absolute;
       inset: 0;
-      background: rgba(239, 68, 68, 0.22);
-      border: 1px solid rgba(239, 68, 68, 0.45);
       border-radius: var(--radius);
       display: flex;
       align-items: center;
-      justify-content: flex-end;
-      padding-right: 18px;
-      font-size: 12.5px;
+      justify-content: space-between;
+      padding: 0 18px;
+      font-size: 13px;
       font-weight: 700;
-      color: #FCA5A5;
       letter-spacing: 0.3px;
+      pointer-events: none;
     }
+    .swipe-bg-edit { color: #93C5FD; opacity: 0; transition: opacity 150ms ease-out; }
+    .swipe-bg-missed { color: #FCA5A5; opacity: 0; transition: opacity 150ms ease-out; }
+
+    .swipe-wrapper.swiping-left .swipe-bg { background: rgba(239, 68, 68, 0.24); border: 1px solid rgba(239, 68, 68, 0.5); }
+    .swipe-wrapper.swiping-left .swipe-bg-missed { opacity: 1; }
+    .swipe-wrapper.swiping-right .swipe-bg { background: rgba(37, 99, 235, 0.24); border: 1px solid rgba(37, 99, 235, 0.55); }
+    .swipe-wrapper.swiping-right .swipe-bg-edit { opacity: 1; }
 
     .client-card {
       position: relative;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 10px 11px;
+      padding: 12px 13px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      transition: transform 180ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out;
+      gap: 9px;
+      transition: transform 180ms ease-out, opacity 180ms ease-out;
       user-select: none;
       -webkit-user-select: none;
     }
 
-    .client-card.is-mag {
-      border-left: 3px solid var(--mag-accent);
+    .client-card.card-mag {
+      background: var(--mag-bg);
+      border-left: 4px solid var(--mag-border);
+    }
+
+    .client-card.card-monde-mag {
+      background: var(--monde-mag-bg);
+      border-left: 4px solid var(--monde-mag-border);
     }
 
     .client-card.is-missed {
       opacity: 0.55;
-      border-color: rgba(239, 68, 68, 0.55);
+      border-color: rgba(239, 68, 68, 0.6);
     }
 
     .client-card.dragging {
@@ -614,13 +619,12 @@
       border-radius: 3px;
       background: var(--blue);
       margin: 2px 6px;
-      box-shadow: 0 0 8px rgba(37, 99, 235, 0.8);
     }
 
     .card-street-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       width: 100%;
     }
 
@@ -628,24 +632,23 @@
       flex-shrink: 0;
       background: var(--blue);
       color: #FFFFFF;
-      font-size: 13px;
+      font-size: 15.5px;
       font-weight: 800;
-      padding: 5px 9px;
-      border-radius: 8px;
+      padding: 6px 11px;
+      border-radius: 9px;
       line-height: 1.1;
-      letter-spacing: 0.1px;
     }
 
     .street-pill {
       flex: 1;
       min-width: 0;
-      background: var(--surface-2);
-      border: 1px solid var(--border-soft);
-      border-radius: 8px;
-      padding: 5px 9px;
-      font-size: 13.5px;
+      background: var(--surface-pill);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 15.5px;
       font-weight: 700;
-      color: #F8FAFC;
+      color: #FFFFFF;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -657,24 +660,24 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      background: #1A1F29;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 5px 8px;
+      background: var(--surface-pill);
+      border: 1px solid #4E5157;
+      border-radius: 9px;
+      padding: 6px 9px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      font-weight: 700;
-      color: #E2E8F0;
+      font-size: 14px;
+      font-weight: 800;
+      color: #FFFFFF;
       line-height: 1.1;
     }
 
     .map-pin-btn {
       flex-shrink: 0;
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: var(--surface-2);
-      border: 1px solid var(--border-soft);
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--surface-pill);
+      border: 1px solid var(--border);
       color: #93C5FD;
       display: inline-flex;
       align-items: center;
@@ -685,11 +688,11 @@
 
     .drag-handle {
       flex-shrink: 0;
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border-soft);
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--surface-pill);
+      border: 1px solid var(--border);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -699,33 +702,33 @@
     }
 
     .card-client-bar {
-      background: rgba(30, 41, 59, 0.72);
-      border: 1px solid rgba(51, 65, 85, 0.55);
-      border-radius: 9px;
-      padding: 7px 10px;
+      background: var(--surface-pill);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 7px;
     }
 
     .client-identity {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       min-width: 0;
     }
 
     .client-icon {
       flex-shrink: 0;
-      color: #94A3B8;
+      color: var(--text-muted);
       display: inline-flex;
       align-items: center;
     }
 
     .client-name {
-      font-size: 13.5px;
+      font-size: 15.5px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.25px;
@@ -736,122 +739,183 @@
 
     .inline-note-pill {
       margin-left: auto;
-      font-size: 11.5px;
+      font-size: 13px;
       font-weight: 600;
-      color: #FCD34D;
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #FDE68A;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.35);
       border-radius: 99px;
-      padding: 2px 8px;
+      padding: 3px 10px;
       line-height: 1.3;
     }
 
     .missed-inline-pill {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
-      color: #FCA5A5;
+      color: #FECACA;
       background: var(--danger-soft);
-      border: 1px solid rgba(239, 68, 68, 0.45);
+      border: 1px solid rgba(239, 68, 68, 0.5);
       border-radius: 99px;
-      padding: 2px 8px;
+      padding: 3px 9px;
     }
 
     .new-badge {
       flex-shrink: 0;
       background: var(--success);
       color: #052E16;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 800;
-      padding: 2px 7px;
+      padding: 3px 8px;
       border-radius: 99px;
-      letter-spacing: 0.4px;
     }
 
     .inline-alert-bar {
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid rgba(239, 68, 68, 0.38);
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.45);
       color: #FECACA;
-      padding: 6px 9px;
-      border-radius: 8px;
-      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 13px;
       line-height: 1.35;
     }
 
     .small-btn {
       flex-shrink: 0;
-      padding: 5px 9px;
-      border-radius: 8px;
-      border: 1px solid var(--border-soft);
-      background: var(--surface-2);
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-pill);
       color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 700;
       cursor: pointer;
     }
 
     .finish-tour-card {
       margin-top: 14px;
-      background: linear-gradient(135deg, #143622 0%, #121F17 100%);
-      border: 1px solid rgba(34, 197, 94, 0.4);
+      background: linear-gradient(135deg, #1B3A26 0%, #1E2822 100%);
+      border: 1px solid rgba(34, 197, 94, 0.45);
       border-radius: 16px;
-      padding: 15px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
-    .finish-tour-meta {
-      font-size: 13px;
-      color: #BBF7D0;
-    }
+    .finish-tour-meta { font-size: 13.5px; color: #BBF7D0; }
     .finish-btn {
       width: 100%;
-      padding: 13px 16px;
+      padding: 14px 16px;
       border-radius: 12px;
       border: none;
       background: #16A34A;
-      color: #fff;
-      font-size: 15px;
+      color: #FFFFFF;
+      font-size: 15.5px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    .bottom-nav {
+    .wallet-stack { display: flex; flex-direction: column; gap: 11px; }
+    .wallet-card {
+      position: relative;
+      background: var(--mag-bg);
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      border-left: 4px solid var(--mag-border);
+      border-radius: 15px;
+      padding: 14px 15px;
+    }
+    .wallet-card.delivered {
+      background: var(--surface);
+      border-color: var(--border);
+      border-left: 4px solid var(--success);
+      opacity: 0.8;
+    }
+    .wallet-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .wallet-title { font-size: 15.5px; font-weight: 700; color: #FFFFFF; }
+    .wallet-status {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #FDE68A;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .wallet-status.done {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86EFAC;
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+    .wallet-sub { margin-top: 5px; font-size: 13px; color: var(--text-muted); }
+    .wallet-actions { margin-top: 12px; display: flex; gap: 8px; }
+    .wallet-btn {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(168, 85, 247, 0.5);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+    }
+    .wallet-btn.primary { background: #A855F7; color: #FFFFFF; border-color: #A855F7; }
+
+    .bottom-nav-wrap {
       position: fixed;
       left: 0;
       right: 0;
-      bottom: 0;
+      bottom: calc(12px + var(--safe-bottom));
       z-index: 40;
-      height: calc(var(--nav-h) + var(--safe-bottom));
-      padding-bottom: var(--safe-bottom);
-      background: rgba(13, 17, 23, 0.96);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-top: 1px solid var(--border);
       display: flex;
-      align-items: stretch;
+      justify-content: center;
+      padding: 0 14px;
+      pointer-events: none;
+    }
+
+    .bottom-nav {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 500px;
+      height: 62px;
+      background: rgba(36, 37, 38, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
       justify-content: space-around;
+      padding: 0 8px;
+      transition: transform 220ms ease-out, opacity 220ms ease-out;
+    }
+
+    .bottom-nav.nav-hidden {
+      transform: translateY(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
     }
 
     .nav-item {
       position: relative;
       flex: 1;
-      max-width: 136px;
       background: transparent;
       border: none;
-      color: var(--text-dim);
+      color: var(--text-muted);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 3px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
       padding: 6px 4px;
+      border-radius: 999px;
     }
-    .nav-item.active {
-      color: #60A5FA;
-    }
+    .nav-item.active { color: #60A5FA; }
+
     .nav-icon-wrap {
       position: relative;
       display: inline-flex;
@@ -862,8 +926,8 @@
       position: absolute;
       top: -5px;
       right: -9px;
-      min-width: 16px;
-      height: 16px;
+      min-width: 17px;
+      height: 17px;
       padding: 0 4px;
       border-radius: 99px;
       background: var(--danger);
@@ -878,33 +942,56 @@
     .msg-item {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 9px;
+      border-radius: 14px;
+      padding: 13px;
+      margin-bottom: 10px;
     }
-    .msg-item.unread {
-      border-color: rgba(245, 158, 11, 0.55);
-    }
+    .msg-item.unread { border-color: rgba(245, 158, 11, 0.65); }
     .msg-meta {
-      font-size: 11.5px;
+      font-size: 12px;
       color: var(--text-muted);
       margin-bottom: 6px;
       display: flex;
       justify-content: space-between;
       gap: 8px;
     }
-    .msg-primary {
-      font-size: 13.5px;
-      line-height: 1.45;
-      color: var(--text);
-    }
+    .msg-primary { font-size: 14.5px; line-height: 1.45; color: var(--text); }
     .msg-secondary {
-      margin-top: 6px;
-      padding-top: 6px;
-      border-top: 1px dashed rgba(148, 163, 184, 0.22);
-      font-size: 12px;
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px dashed var(--border);
+      font-size: 12.5px;
       line-height: 1.4;
       color: var(--text-muted);
+    }
+
+    .profile-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .profile-avatar-btn {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: var(--surface-pill);
+      border: 2px solid var(--border);
+      overflow: hidden;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      padding: 0;
+    }
+    .profile-avatar-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
     }
 
     .modal-backdrop {
@@ -921,33 +1008,25 @@
     .sheet {
       width: 100%;
       max-width: 600px;
-      max-height: 86vh;
+      max-height: 88vh;
       overflow-y: auto;
-      background: #161B22;
-      border-top: 1px solid var(--border-soft);
-      border-radius: 20px 20px 0 0;
-      padding: 16px 16px calc(18px + var(--safe-bottom));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0;
+      padding: 16px 16px calc(20px + var(--safe-bottom));
       animation: slideUp 180ms ease-out;
     }
 
     .sheet-handle {
-      width: 40px;
+      width: 42px;
       height: 4px;
       border-radius: 99px;
-      background: #334155;
+      background: var(--border);
       margin: 0 auto 12px;
     }
 
-    .sheet-title {
-      font-size: 17px;
-      font-weight: 700;
-      margin: 0 0 4px;
-    }
-    .sheet-sub {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin: 0 0 14px;
-    }
+    .sheet-title { font-size: 18px; font-weight: 800; margin: 0 0 4px; }
+    .sheet-sub { font-size: 13.5px; color: var(--text-muted); margin: 0 0 14px; }
 
     .reason-grid {
       display: grid;
@@ -956,13 +1035,13 @@
       margin-bottom: 12px;
     }
     .reason-btn {
-      padding: 12px 10px;
+      padding: 13px 10px;
       border-radius: 12px;
-      border: 1px solid var(--border-soft);
-      background: var(--surface);
+      border: 1px solid var(--border);
+      background: var(--surface-pill);
       color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 13.5px;
+      font-weight: 700;
       cursor: pointer;
       text-align: center;
     }
@@ -972,28 +1051,34 @@
       color: #FECACA;
     }
 
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
     .field-label {
       display: block;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 700;
       color: var(--text-muted);
-      margin: 12px 0 6px;
+      margin: 11px 0 5px;
     }
 
     .text-input, .select-input {
       width: 100%;
       background: var(--bg);
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
-      font-size: 14px;
+      font-size: 14.5px;
       color: var(--text);
       outline: none;
     }
     .text-input:focus, .select-input:focus { border-color: var(--blue); }
 
     .sheet-footer {
-      margin-top: 14px;
+      margin-top: 15px;
       display: flex;
       gap: 8px;
     }
@@ -1001,67 +1086,78 @@
       flex: 1;
       padding: 12px 14px;
       border-radius: 12px;
-      border: 1px solid var(--border-soft);
-      background: var(--surface-2);
+      border: 1px solid var(--border);
+      background: var(--surface-pill);
       color: var(--text);
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 700;
       cursor: pointer;
     }
     .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
     .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn.danger-outline { background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.55); color: #FECACA; }
     .btn.success { background: #16A34A; border-color: #16A34A; color: #fff; }
 
-    .lang-toggle {
-      display: flex;
-      gap: 8px;
-    }
+    .lang-toggle { display: flex; gap: 8px; }
     .lang-opt {
       flex: 1;
       padding: 11px;
       border-radius: 10px;
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--border);
       background: var(--bg);
       font-weight: 700;
       cursor: pointer;
     }
     .lang-opt.active {
-      background: rgba(37, 99, 235, 0.2);
+      background: rgba(37, 99, 235, 0.24);
       border-color: var(--blue);
-      color: #BFDBFE;
+      color: #DBEAFE;
     }
 
     .empty-state {
       text-align: center;
-      padding: 32px 16px;
+      padding: 36px 16px;
       color: var(--text-muted);
-      font-size: 13.5px;
+      font-size: 14px;
     }
 
     .toast {
       position: fixed;
       left: 50%;
-      bottom: calc(var(--nav-h) + var(--safe-bottom) + 14px);
-      transform: translateX(-50%) translateY(14px);
-      background: #1E293B;
-      border: 1px solid #334155;
-      color: #fff;
-      padding: 10px 16px;
+      bottom: calc(86px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: #323438;
+      border: 1px solid #4E5157;
+      color: #FFFFFF;
+      padding: 10px 14px;
       border-radius: 99px;
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 12px;
       opacity: 0;
       pointer-events: none;
       transition: opacity 180ms ease-out, transform 180ms ease-out;
       z-index: 80;
-      white-space: nowrap;
       max-width: 92vw;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
     .toast.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    .toast-undo-btn {
+      background: var(--blue);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 99px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
     .drag-ghost {
@@ -1080,21 +1176,32 @@
     <div class="header-top">
       <div class="brand">
         <span id="syncDot" class="sync-dot" title="Sync status"></span>
+        <img id="headerAvatar" class="header-avatar" alt="Courier" style="display:none;" />
         <span id="headerTitle" class="brand-title">Tournée Boucle</span>
       </div>
       <div class="header-actions">
+        <button id="wakeLockBtn" class="icon-btn pressable" style="display:none;" title="Keep screen awake" aria-label="Keep screen awake">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+        <button id="addClientBtn" class="icon-btn pressable" style="display:none;" title="Add client" aria-label="Add client">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </button>
         <button id="reorderToggleBtn" class="icon-btn pressable" style="display:none;" title="Reorder route" aria-label="Reorder route">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
           </svg>
         </button>
         <button id="syncBtn" class="icon-btn pressable" title="Sync now" aria-label="Sync now">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"/>
             <polyline points="1 20 1 14 7 14"/>
             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
           </svg>
-          <span id="queueBadge" class="badge-count" style="display:none;background:#F59E0B;color:#0D1117;">0</span>
+          <span id="queueBadge" class="badge-count" style="display:none;background:#F59E0B;color:#18191A;">0</span>
         </button>
       </div>
     </div>
@@ -1102,50 +1209,52 @@
 
   <main id="appMain"></main>
 
-  <nav class="bottom-nav" aria-label="Primary navigation">
-    <button class="nav-item pressable" data-tab="home">
-      <span class="nav-icon-wrap">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/>
-        </svg>
-      </span>
-      <span id="navLabelHome">Home</span>
-    </button>
-    <button class="nav-item pressable" data-tab="route">
-      <span class="nav-icon-wrap">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15"/><path d="M15 6v15"/>
-        </svg>
-      </span>
-      <span id="navLabelRoute">Route</span>
-    </button>
-    <button class="nav-item pressable" data-tab="mags">
-      <span class="nav-icon-wrap">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-        </svg>
-        <span id="navMagsBadge" class="nav-badge" style="display:none;background:#B48EAD;color:#0D1117;">0</span>
-      </span>
-      <span id="navLabelMags">Mags</span>
-    </button>
-    <button class="nav-item pressable" data-tab="messages">
-      <span class="nav-icon-wrap">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-        </svg>
-        <span id="navMsgsBadge" class="nav-badge" style="display:none;">0</span>
-      </span>
-      <span id="navLabelMessages">Messages</span>
-    </button>
-    <button class="nav-item pressable" data-tab="settings">
-      <span class="nav-icon-wrap">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-      </span>
-      <span id="navLabelSettings">Settings</span>
-    </button>
-  </nav>
+  <div class="bottom-nav-wrap">
+    <nav id="bottomNav" class="bottom-nav" aria-label="Primary navigation">
+      <button class="nav-item pressable" data-tab="home">
+        <span class="nav-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/>
+          </svg>
+        </span>
+        <span id="navLabelHome">Home</span>
+      </button>
+      <button class="nav-item pressable" data-tab="route">
+        <span class="nav-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15"/><path d="M15 6v15"/>
+          </svg>
+        </span>
+        <span id="navLabelRoute">Route</span>
+      </button>
+      <button class="nav-item pressable" data-tab="mags">
+        <span class="nav-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          <span id="navMagsBadge" class="nav-badge" style="display:none;background:#A855F7;color:#FFFFFF;">0</span>
+        </span>
+        <span id="navLabelMags">Mags</span>
+      </button>
+      <button class="nav-item pressable" data-tab="messages">
+        <span class="nav-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="navMsgsBadge" class="nav-badge" style="display:none;">0</span>
+        </span>
+        <span id="navLabelMessages">Messages</span>
+      </button>
+      <button class="nav-item pressable" data-tab="settings">
+        <span class="nav-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </span>
+        <span id="navLabelSettings">Settings</span>
+      </button>
+    </nav>
+  </div>
 
   <div id="missedModal" class="modal-backdrop">
     <div class="sheet">
@@ -1158,6 +1267,76 @@
       <div class="sheet-footer">
         <button id="missedCancelBtn" class="btn pressable"></button>
         <button id="missedConfirmBtn" class="btn danger pressable"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="clientModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 id="clientModalTitle" class="sheet-title"></h2>
+      <p id="clientModalSub" class="sheet-sub"></p>
+
+      <div class="form-grid-2">
+        <div>
+          <label class="field-label" for="cNumber" id="lblNumber">Number</label>
+          <input id="cNumber" class="text-input" type="text" placeholder="104" />
+        </div>
+        <div>
+          <label class="field-label" for="cDoorCode" id="lblDoorCode">Door Code</label>
+          <input id="cDoorCode" class="text-input" type="text" placeholder="1315" />
+        </div>
+      </div>
+
+      <label class="field-label" for="cStreet" id="lblStreet">Street</label>
+      <input id="cStreet" class="text-input" type="text" placeholder="Grande Rue" />
+
+      <label class="field-label" for="cName" id="lblName">Client Name</label>
+      <input id="cName" class="text-input" type="text" placeholder="Marcot" />
+
+      <label class="field-label" for="cNote" id="lblNote">Note / Landmark</label>
+      <input id="cNote" class="text-input" type="text" placeholder="Brasserie fenêtre" />
+
+      <div class="form-grid-2">
+        <div>
+          <label class="field-label" for="cErQty" id="lblErQty">L'Est Républicain Qty</label>
+          <input id="cErQty" class="text-input" type="number" min="0" value="1" />
+        </div>
+        <div>
+          <label class="field-label" for="cMondeQty" id="lblMondeQty">Le Monde Qty</label>
+          <input id="cMondeQty" class="text-input" type="number" min="0" value="0" />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div>
+          <label class="field-label" for="cErEdition" id="lblErEdition">ER Edition (optional)</label>
+          <input id="cErEdition" class="text-input" type="text" placeholder="ici Besançon" />
+        </div>
+        <div>
+          <label class="field-label" for="cDays" id="lblDays">Active Days</label>
+          <input id="cDays" class="text-input" type="text" placeholder="LMMJVSD" />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div>
+          <label class="field-label" for="cMagazines" id="lblMagazines">Magazines (Name:Qty)</label>
+          <input id="cMagazines" class="text-input" type="text" placeholder="TV7:1, Elle:1" />
+        </div>
+        <div>
+          <label class="field-label" for="cMagDay" id="lblMagDay">Mag Day (Mon/Thu)</label>
+          <input id="cMagDay" class="text-input" type="text" placeholder="Mon,Thu" />
+        </div>
+      </div>
+
+      <div id="stopClientWrap" style="margin-top:14px;display:none;">
+        <button id="stopClientBtn" class="btn danger-outline pressable" style="width:100%;"></button>
+      </div>
+
+      <div class="sheet-footer">
+        <button id="clientCancelBtn" class="btn pressable"></button>
+        <button id="clientSaveBtn" class="btn primary pressable"></button>
       </div>
     </div>
   </div>
@@ -1191,7 +1370,10 @@
     </div>
   </div>
 
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast">
+    <span id="toastText"></span>
+    <button id="toastUndoBtn" class="toast-undo-btn pressable" style="display:none;">UNDO</button>
+  </div>
 
   <script>
     (() => {
@@ -1205,15 +1387,10 @@
           startTodaysRoute: "Start Today's Route",
           startRouteBtn: 'Start Route',
           morningBagCount: 'Morning Bag Count',
-          pendingMagazines: 'Pending Magazines',
-          allMagsDelivered: 'All magazine batches delivered this week.',
-          messagesCard: 'Messages',
-          unreadCount: (n) => `${n} unread`,
-          noNewMessages: 'All read',
-          openMessages: 'View All Messages',
+          lastSynced: (hhmm) => (hhmm ? `Last synced: ${hhmm}` : 'Not synced yet'),
           stopsCount: (n) => `${n} stops`,
           missedTodayMeta: (n) => (n === 0 ? '0 missed today' : `${n} missed today`),
-          newClientsAlert: (n) => `${n} new client(s) to place`,
+          newClientsAlert: (n) => `${n} new to place`,
           searchPlaceholder: 'Search street, name, magazine...',
           demoBanner: 'Demo mode — connect your Google Apps Script URL in Settings.',
           connect: 'Connect',
@@ -1227,7 +1404,8 @@
           newClientsHint: 'Drag the handle into your route below, or tap Place.',
           placeBtn: 'Place',
           routeStops: 'Route Stops',
-          swipeMissed: 'Swipe to log missed',
+          swipeMissed: 'Missed',
+          swipeEdit: 'Edit',
           finishTour: 'Finish Tour',
           finishCardSub: (n) => (n === 0 ? 'End of route · 0 missed today' : `End of route · ${n} missed today`),
           missedTitle: 'Log Missed Delivery',
@@ -1236,6 +1414,16 @@
           notePlaceholder: 'e.g. Code 1315 failed',
           cancel: 'Cancel',
           saveMissed: 'Log Missed',
+          addClientTitle: 'Add New Client',
+          editClientTitle: 'Edit Client',
+          clientSub: 'Changes sync directly to your Master Google Sheet',
+          markStopped: 'Mark Stopped (keep red row in Sheet)',
+          saveClient: 'Save Client',
+          clientAdded: 'Client added to route',
+          clientUpdated: 'Client updated',
+          clientStopped: 'Client marked Stopped',
+          undone: 'Action undone',
+          undo: 'UNDO',
           finishTitle: 'Finish Tour Summary',
           finishZero: '0 missed deliveries today. Ready to log Tour Complete?',
           finishSome: (n) => `${n} missed delivery(ies) logged today:`,
@@ -1246,8 +1434,16 @@
           noMessages: 'No messages yet.',
           magsTitle: 'Magazine Batches',
           magsSub: 'Track weekly Monday & Thursday magazine deliveries',
+          allMagsDelivered: 'All magazine batches delivered this week.',
           settingsTitle: 'Settings',
           settingsSub: 'Google Apps Script backend & language',
+          profileTitle: 'Courier Profile',
+          profileSub: 'Stored locally on your phone (works offline)',
+          profilePhotoHint: 'Tap photo to pick from gallery',
+          courierName: 'Your Name',
+          routeName: 'Route Name',
+          saveProfile: 'Save Profile',
+          profileSaved: 'Profile saved',
           language: 'Language',
           apiUrlLabel: 'Google Apps Script Web App URL',
           saveSync: 'Save & Sync',
@@ -1263,8 +1459,11 @@
           tourLogged: 'Tour Complete logged!',
           missedLogged: 'Missed delivery logged',
           orderSaved: 'Route position saved',
-          reorderOn: 'Reorder mode ON — drag handles to move stops',
+          reorderOn: 'Reorder mode ON',
           reorderOff: 'Reorder mode OFF',
+          wakeOn: 'Screen Wake Lock ON',
+          wakeOff: 'Screen Wake Lock OFF',
+          wakeUnsupported: 'Wake Lock not supported on this browser',
           queueInfo: (n) => (n > 0 ? `${n} offline action(s) waiting to sync.` : 'All changes synced.'),
         },
         fr: {
@@ -1274,15 +1473,10 @@
           startTodaysRoute: 'Tournée du jour',
           startRouteBtn: 'Démarrer la tournée',
           morningBagCount: 'Sac du matin',
-          pendingMagazines: 'Magazines en attente',
-          allMagsDelivered: 'Tous les lots magazines sont livrés cette semaine.',
-          messagesCard: 'Messages',
-          unreadCount: (n) => `${n} non lu(s)`,
-          noNewMessages: 'Tout lu',
-          openMessages: 'Voir les messages',
+          lastSynced: (hhmm) => (hhmm ? `Dernière sync : ${hhmm}` : 'Pas encore synchronisé'),
           stopsCount: (n) => `${n} arrêts`,
           missedTodayMeta: (n) => (n === 0 ? '0 manqué aujourd’hui' : `${n} manqué(s) aujourd’hui`),
-          newClientsAlert: (n) => `${n} nouvel abonné à placer`,
+          newClientsAlert: (n) => `${n} nouveau(x) à placer`,
           searchPlaceholder: 'Chercher rue, nom, magazine...',
           demoBanner: 'Mode démo — ajoutez votre URL Google Apps Script dans Réglages.',
           connect: 'Connecter',
@@ -1296,7 +1490,8 @@
           newClientsHint: 'Glissez la poignée dans votre tournée, ou touchez Placer.',
           placeBtn: 'Placer',
           routeStops: 'Arrêts de la tournée',
-          swipeMissed: 'Glisser pour manqué',
+          swipeMissed: 'Manqué',
+          swipeEdit: 'Modifier',
           finishTour: 'Terminer la tournée',
           finishCardSub: (n) => (n === 0 ? 'Fin de tournée · 0 manqué' : `Fin de tournée · ${n} manqué(s)`),
           missedTitle: 'Signaler un arrêt manqué',
@@ -1305,6 +1500,16 @@
           notePlaceholder: 'ex. Code 1315 ne fonctionne pas',
           cancel: 'Annuler',
           saveMissed: 'Enregistrer',
+          addClientTitle: 'Ajouter un abonné',
+          editClientTitle: 'Modifier l’abonné',
+          clientSub: 'Synchronisé avec votre Google Sheet Master',
+          markStopped: 'Arrêter l’abonné (ligne rouge dans Sheet)',
+          saveClient: 'Enregistrer',
+          clientAdded: 'Abonné ajouté à la tournée',
+          clientUpdated: 'Abonné mis à jour',
+          clientStopped: 'Abonné marqué arrêté',
+          undone: 'Action annulée',
+          undo: 'ANNULER',
           finishTitle: 'Résumé de fin de tournée',
           finishZero: '0 arrêt manqué aujourd’hui. Enregistrer la fin de tournée ?',
           finishSome: (n) => `${n} arrêt(s) manqué(s) aujourd’hui :`,
@@ -1315,8 +1520,16 @@
           noMessages: 'Aucun message pour le moment.',
           magsTitle: 'Lots Magazines',
           magsSub: 'Suivi hebdomadaire des magazines lundi & jeudi',
+          allMagsDelivered: 'Tous les lots magazines sont livrés cette semaine.',
           settingsTitle: 'Réglages',
           settingsSub: 'URL Google Apps Script et langue',
+          profileTitle: 'Profil Porteur',
+          profileSub: 'Stocké localement sur votre téléphone (hors ligne)',
+          profilePhotoHint: 'Touchez la photo pour choisir dans la galerie',
+          courierName: 'Votre nom',
+          routeName: 'Nom de la tournée',
+          saveProfile: 'Enregistrer le profil',
+          profileSaved: 'Profil enregistré',
           language: 'Langue',
           apiUrlLabel: 'URL Web App Google Apps Script',
           saveSync: 'Enregistrer & Sync',
@@ -1334,9 +1547,25 @@
           orderSaved: 'Ordre de tournée enregistré',
           reorderOn: 'Mode réorganisation ACTIVÉ',
           reorderOff: 'Mode réorganisation DÉSACTIVÉ',
+          wakeOn: 'Écran maintenu allumé ACTIVÉ',
+          wakeOff: 'Écran maintenu allumé DÉSACTIVÉ',
+          wakeUnsupported: 'Wake Lock non pris en charge par ce navigateur',
           queueInfo: (n) => (n > 0 ? `${n} action(s) hors ligne en attente.` : 'Tout est synchronisé.'),
         },
       };
+
+      const BAG_CATALOG = [
+        { key: 'er', label: "L'Est Républicain", cls: 'pub-er' },
+        { key: 'monde', label: 'Le Monde', cls: 'pub-monde' },
+        { key: 'Paris Match', label: 'Paris Match', cls: 'pub-pm' },
+        { key: 'Elle', label: 'Elle', cls: 'pub-elle' },
+        { key: 'TV7', label: 'TV7', cls: 'pub-tv7' },
+        { key: 'Télé Câble', label: 'Télé Câble', cls: 'pub-tele' },
+        { key: 'Maxi', label: 'Maxi', cls: 'pub-maxi' },
+        { key: 'Le Point', label: 'Le Point', cls: 'pub-point' },
+        { key: 'Marianne', label: 'Marianne', cls: 'pub-marianne' },
+        { key: 'Art et Décoration', label: 'Art et Décoration', cls: 'pub-art' },
+      ];
 
       const LS = {
         API_URL: 'tb_api_url',
@@ -1345,6 +1574,8 @@
         QUEUE: 'tb_offline_queue_v1',
         MISSED_TODAY: 'tb_missed_today_v1',
         SEEN_MSGS: 'tb_seen_messages_v1',
+        LAST_SYNC: 'tb_last_sync_v1',
+        PROFILE: 'tb_courier_profile_v1',
       };
 
       const DEMO_DATA = {
@@ -1426,7 +1657,7 @@
             er_qty: 1,
             er_edition: '',
             monde_qty: 2,
-            magazines: 'Le Point:1, Marianne:1, Maxi:1',
+            magazines: 'Le Point:2, Marianne:1, Maxi:1',
             mag_day: 'Thu',
             days: 'LMMJV',
             door_code: '9021*',
@@ -1459,10 +1690,13 @@
         activeTab: 'home',
         lang: localStorage.getItem(LS.LANG) || 'en',
         apiUrl: localStorage.getItem(LS.API_URL) || '',
+        lastSynced: localStorage.getItem(LS.LAST_SYNC) || '',
+        profile: loadJson(LS.PROFILE, { name: 'Touseef', routeName: 'Tournée Boucle', photo: '' }),
         selectedDay: getTodayIndex(),
         search: '',
         activeBatchFilter: null,
         reorderMode: false,
+        wakeLockEnabled: false,
         clients: [],
         messages: [],
         magStatus: [],
@@ -1470,6 +1704,7 @@
         queue: loadJson(LS.QUEUE, []),
         syncing: false,
         modalClient: null,
+        editingClientId: null,
         selectedReason: '',
         placeClientId: null,
       };
@@ -1503,6 +1738,10 @@
         updateSyncIndicators();
       }
 
+      function saveProfile() {
+        localStorage.setItem(LS.PROFILE, JSON.stringify(state.profile));
+      }
+
       function loadMissedToday() {
         const saved = loadJson(LS.MISSED_TODAY, null);
         if (saved && saved.date === todayIso()) return saved.items || [];
@@ -1514,6 +1753,12 @@
           LS.MISSED_TODAY,
           JSON.stringify({ date: todayIso(), items: state.missedToday })
         );
+      }
+
+      function formatHHMM(date) {
+        const h = String(date.getHours()).padStart(2, '0');
+        const m = String(date.getMinutes()).padStart(2, '0');
+        return `${h}:${m}`;
       }
 
       function messageKey(m) {
@@ -1537,31 +1782,20 @@
       function formatMessageDisplay(m) {
         const fr = (m.message_fr || m.text_fr || '').trim();
         const en = (m.message_en || m.text_en || '').trim();
-        if (state.lang === 'fr') {
-          return { primary: fr || en, secondary: '' };
-        }
-        return {
-          primary: en || fr,
-          secondary: fr && fr !== en ? fr : '',
-        };
+        if (state.lang === 'fr') return { primary: fr || en, secondary: '' };
+        return { primary: en || fr, secondary: fr && fr !== en ? fr : '' };
       }
 
       function todayIso() {
         const d = new Date();
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
       function getMondayIso() {
         const d = new Date();
         const diff = d.getDay() === 0 ? -6 : 1 - d.getDay();
         d.setDate(d.getDate() + diff);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
       function getTodayIndex() {
@@ -1584,54 +1818,135 @@
           .replace(/[\u0300-\u036f]/g, '');
       }
 
-      let toastTimer;
-      function showToast(msg) {
-        const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+      let toastTimer = null;
+      let pendingUndoCommit = null;
+      let pendingUndoRollback = null;
+
+      function flushPendingUndo() {
+        if (pendingUndoCommit) {
+          const fn = pendingUndoCommit;
+          pendingUndoCommit = null;
+          pendingUndoRollback = null;
+          fn();
+        }
       }
+
+      function showToast(msg, undoOpts = null) {
+        flushPendingUndo();
+        clearTimeout(toastTimer);
+
+        const el = document.getElementById('toast');
+        const txt = document.getElementById('toastText');
+        const btn = document.getElementById('toastUndoBtn');
+
+        txt.textContent = msg;
+        if (undoOpts) {
+          btn.style.display = 'inline-block';
+          btn.textContent = t().undo;
+          pendingUndoCommit = undoOpts.onCommit;
+          pendingUndoRollback = undoOpts.onUndo;
+          el.classList.add('show');
+          toastTimer = setTimeout(() => {
+            el.classList.remove('show');
+            flushPendingUndo();
+          }, 5000);
+        } else {
+          btn.style.display = 'none';
+          el.classList.add('show');
+          toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+        }
+      }
+
+      document.getElementById('toastUndoBtn').addEventListener('click', () => {
+        clearTimeout(toastTimer);
+        const rollback = pendingUndoRollback;
+        pendingUndoCommit = null;
+        pendingUndoRollback = null;
+        document.getElementById('toast').classList.remove('show');
+        if (rollback) {
+          rollback();
+          showToast(t().undone);
+        }
+      });
+
+      window.addEventListener('beforeunload', flushPendingUndo);
+
+      let wakeLockSentinel = null;
+
+      async function toggleWakeLock() {
+        if (!('wakeLock' in navigator)) {
+          showToast(t().wakeUnsupported);
+          return;
+        }
+        if (state.wakeLockEnabled) {
+          state.wakeLockEnabled = false;
+          if (wakeLockSentinel) {
+            try { await wakeLockSentinel.release(); } catch {}
+            wakeLockSentinel = null;
+          }
+          renderNavAndHeader();
+          showToast(t().wakeOff);
+        } else {
+          try {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            state.wakeLockEnabled = true;
+            wakeLockSentinel.addEventListener('release', () => {
+              if (!state.wakeLockEnabled) renderNavAndHeader();
+            });
+            renderNavAndHeader();
+            showToast(t().wakeOn);
+          } catch {
+            state.wakeLockEnabled = false;
+            renderNavAndHeader();
+            showToast(t().wakeUnsupported);
+          }
+        }
+      }
+
+      document.addEventListener('visibilitychange', async () => {
+        if (state.wakeLockEnabled && document.visibilityState === 'visible' && 'wakeLock' in navigator) {
+          try {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+          } catch {}
+        }
+      });
+
+      let lastScrollY = window.scrollY;
+      let scrollTicking = false;
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (scrollTicking) return;
+          scrollTicking = true;
+          requestAnimationFrame(() => {
+            const nav = document.getElementById('bottomNav');
+            const y = window.scrollY;
+            const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+            if (y < 40 || atBottom || y < lastScrollY - 8) {
+              nav.classList.remove('nav-hidden');
+            } else if (y > lastScrollY + 18) {
+              nav.classList.add('nav-hidden');
+            }
+            lastScrollY = y;
+            scrollTicking = false;
+          });
+        },
+        { passive: true }
+      );
 
       function parseDaysMask(daysStr) {
         const raw = String(daysStr || 'LMMJVSD').trim();
         if (!raw) return [true, true, true, true, true, true, true];
         const up = raw.toUpperCase();
-
         if (/MA|ME|M1|M2/.test(up)) {
-          return [
-            /L/.test(up),
-            /MA|M1/.test(up),
-            /ME|M2/.test(up),
-            /J/.test(up),
-            /V/.test(up),
-            /S/.test(up),
-            /D/.test(up),
-          ];
+          return [/L/.test(up), /MA|M1/.test(up), /ME|M2/.test(up), /J/.test(up), /V/.test(up), /S/.test(up), /D/.test(up)];
         }
-
         if (up.length === 7 && /^[LMMJVSD\-_. ]{7}$/.test(up)) {
-          return [
-            up[0] === 'L',
-            up[1] === 'M',
-            up[2] === 'M',
-            up[3] === 'J',
-            up[4] === 'V',
-            up[5] === 'S',
-            up[6] === 'D',
-          ];
+          return [up[0] === 'L', up[1] === 'M', up[2] === 'M', up[3] === 'J', up[4] === 'V', up[5] === 'S', up[6] === 'D'];
         }
-
         const mCount = (up.match(/M/g) || []).length;
-        return [
-          up.includes('L'),
-          mCount >= 1,
-          mCount >= 2,
-          up.includes('J'),
-          up.includes('V'),
-          up.includes('S'),
-          up.includes('D'),
-        ];
+        return [up.includes('L'), mCount >= 1, mCount >= 2, up.includes('J'), up.includes('V'), up.includes('S'), up.includes('D')];
       }
 
       function parseMagazines(magStr) {
@@ -1642,12 +1957,22 @@
           .filter(Boolean)
           .map((part) => {
             const [rawName, rawQty] = part.split(':');
-            return {
-              name: (rawName || '').trim(),
-              qty: Math.max(1, Number(rawQty) || 1),
-            };
+            return { name: (rawName || '').trim(), qty: Math.max(1, Number(rawQty) || 1) };
           })
           .filter((m) => m.name);
+      }
+
+      function canonicalPubLabel(name) {
+        const k = normalizeStr(name);
+        if (k.includes('telecable') || k.includes('tele cable')) return 'Télé Câble';
+        if (k.includes('paris match')) return 'Paris Match';
+        if (k === 'elle') return 'Elle';
+        if (k.includes('tv7')) return 'TV7';
+        if (k.includes('maxi')) return 'Maxi';
+        if (k.includes('le point') || k === 'point') return 'Le Point';
+        if (k.includes('marianne')) return 'Marianne';
+        if (k.includes('art')) return 'Art et Décoration';
+        return name;
       }
 
       function getPubClass(name) {
@@ -1666,12 +1991,6 @@
         return 'pub-other';
       }
 
-      function displayPubLabel(name) {
-        const k = normalizeStr(name);
-        if (k === 'telecable') return 'Télé Câble';
-        return name;
-      }
-
       function getClientPills(client) {
         const pills = [];
         if (Number(client.er_qty) > 0) {
@@ -1683,7 +2002,8 @@
           pills.push({ label: 'Le Monde', qty: Number(client.monde_qty), cls: 'pub-monde' });
         }
         parseMagazines(client.magazines).forEach((m) => {
-          pills.push({ label: displayPubLabel(m.name), qty: m.qty, cls: getPubClass(m.name) });
+          const label = canonicalPubLabel(m.name);
+          pills.push({ label, qty: m.qty, cls: getPubClass(label) });
         });
         return pills;
       }
@@ -1718,14 +2038,12 @@
 
       async function apiPost(payload) {
         if (!state.apiUrl) return { ok: true, demo: true };
-
         if (!navigator.onLine) {
           state.queue.push(payload);
           saveQueue();
           showToast(t().savedOffline);
           return { ok: true, queued: true };
         }
-
         try {
           const res = await fetch(state.apiUrl, {
             method: 'POST',
@@ -1792,6 +2110,8 @@
           state.clients = (data.clients || []).sort((a, b) => (a.order || 0) - (b.order || 0));
           state.messages = data.messages || [];
           state.magStatus = data.magStatus || [];
+          state.lastSynced = formatHHMM(new Date());
+          localStorage.setItem(LS.LAST_SYNC, state.lastSynced);
           saveCache();
           if (!silent) showToast(t().synced);
         } catch {
@@ -1853,37 +2173,34 @@
         return state.clients.filter((c) => c.status === 'New');
       }
 
-      function computeBagPills(clients) {
-        let er = 0;
-        let ici = 0;
-        let monde = 0;
-        const mags = {};
-
+      function computeBagRows(clients) {
+        const totals = { er: 0, ici: 0, monde: 0 };
         clients.forEach((c) => {
           const erQty = Number(c.er_qty) || 0;
           if (erQty > 0) {
-            if (c.er_edition && c.er_edition.trim()) ici += erQty;
-            else er += erQty;
+            if (c.er_edition && c.er_edition.trim()) totals.ici += erQty;
+            else totals.er += erQty;
           }
-          monde += Number(c.monde_qty) || 0;
+          totals.monde += Number(c.monde_qty) || 0;
           parseMagazines(c.magazines).forEach((m) => {
-            const label = displayPubLabel(m.name);
-            mags[label] = (mags[label] || 0) + m.qty;
+            const label = canonicalPubLabel(m.name);
+            totals[label] = (totals[label] || 0) + m.qty;
           });
         });
 
-        const pills = [];
-        if (er > 0) pills.push({ label: "L'Est Républicain", qty: er, cls: 'pub-er' });
-        if (ici > 0) pills.push({ label: 'ici Besançon', qty: ici, cls: 'pub-ici' });
-        if (monde > 0) pills.push({ label: 'Le Monde', qty: monde, cls: 'pub-monde' });
-        Object.entries(mags)
-          .sort((a, b) => b[1] - a[1])
-          .forEach(([label, qty]) => pills.push({ label, qty, cls: getPubClass(label) }));
+        const rows = BAG_CATALOG.map((item) => ({
+          label: item.label,
+          cls: item.cls,
+          qty: totals[item.key] || 0,
+        }));
 
-        return pills;
+        if (totals.ici > 0) {
+          rows.splice(1, 0, { label: 'ici Besançon', cls: 'pub-ici', qty: totals.ici });
+        }
+        return rows;
       }
 
-      function setTab(tab, opts = {}) {
+      function setTab(tab, opts = {}, fromPopState = false) {
         const changed = state.activeTab !== tab;
         state.activeTab = tab;
         if (opts.batchFilter !== undefined) state.activeBatchFilter = opts.batchFilter;
@@ -1894,12 +2211,41 @@
           markAllMessagesSeen();
         }
 
+        if (changed && !fromPopState) {
+          try {
+            history.pushState({ tab, batchFilter: state.activeBatchFilter }, '');
+          } catch {}
+        }
+
+        document.getElementById('bottomNav').classList.remove('nav-hidden');
         render(changed);
         if (changed) window.scrollTo({ top: 0, behavior: 'instant' });
       }
 
+      window.addEventListener('popstate', (e) => {
+        const openModalEl = document.querySelector('.modal-backdrop.open');
+        if (openModalEl) {
+          openModalEl.classList.remove('open');
+          return;
+        }
+        const targetTab = (e.state && e.state.tab) || 'home';
+        const batchFilter = e.state ? e.state.batchFilter : null;
+        if (targetTab !== state.activeTab) {
+          setTab(targetTab, { batchFilter }, true);
+        }
+      });
+
       function renderNavAndHeader() {
         updateSyncIndicators();
+
+        document.getElementById('headerTitle').textContent = state.profile.routeName || 'Tournée Boucle';
+        const avatarEl = document.getElementById('headerAvatar');
+        if (state.profile.photo) {
+          avatarEl.src = state.profile.photo;
+          avatarEl.style.display = 'block';
+        } else {
+          avatarEl.style.display = 'none';
+        }
 
         document.getElementById('navLabelHome').textContent = t().nav.home;
         document.getElementById('navLabelRoute').textContent = t().nav.route;
@@ -1921,9 +2267,12 @@
         magBadge.style.display = pendingMags > 0 ? 'flex' : 'none';
         magBadge.textContent = String(pendingMags);
 
-        const reorderBtn = document.getElementById('reorderToggleBtn');
-        reorderBtn.style.display = state.activeTab === 'route' ? 'inline-flex' : 'none';
-        reorderBtn.classList.toggle('active', state.reorderMode);
+        const isRoute = state.activeTab === 'route';
+        document.getElementById('wakeLockBtn').style.display = isRoute ? 'inline-flex' : 'none';
+        document.getElementById('wakeLockBtn').classList.toggle('wake-on', state.wakeLockEnabled);
+        document.getElementById('addClientBtn').style.display = isRoute ? 'inline-flex' : 'none';
+        document.getElementById('reorderToggleBtn').style.display = isRoute ? 'inline-flex' : 'none';
+        document.getElementById('reorderToggleBtn').classList.toggle('active', state.reorderMode);
       }
 
       function render(animate = false) {
@@ -1965,86 +2314,71 @@
             });
           }
         }
+
+        if (state.activeTab === 'settings') {
+          const fileInp = document.getElementById('profilePhotoInput');
+          if (fileInp) {
+            fileInp.addEventListener('change', handleProfilePhotoPick);
+          }
+        }
       }
 
       function renderHomeView(animate) {
         const todayIdx = getTodayIndex();
         const todayClients = getClientsForDay(todayIdx);
-        const bagPills = computeBagPills(todayClients);
-        const pendingBatches = state.magStatus.filter((m) => m.status === 'Pending');
-        const unread = getUnreadMessagesCount();
-        const latestMsg = state.messages[0];
+        const bagRows = computeBagRows(todayClients);
         const newClientsCount = getNewClients().length;
 
-        const delay = (i) => (animate ? `style="animation-delay:${i * 35}ms"` : '');
+        const totalStops = todayClients.length;
+        const missedCount = state.missedToday.length;
+        const progressRatio = totalStops > 0 ? Math.max(0.08, Math.min(1, (totalStops - missedCount) / totalStops)) : 0;
+
         const cls = animate ? 'stagger-card' : '';
 
         return `
           <div class="dash-grid">
-            <section class="dash-card dash-hero ${cls}" ${delay(0)}>
+            <section class="dash-card dash-hero ${cls}" style="${animate ? 'animation-delay:0ms' : ''}">
               <div class="dash-card-head">
                 <span class="dash-card-title">${escapeHtml(t().startTodaysRoute)}</span>
                 <span class="dash-card-meta">${escapeHtml(todayIso())}</span>
               </div>
               <div class="hero-day">${escapeHtml(t().daysFull[todayIdx])}</div>
               <div class="hero-stats">
-                <span>${escapeHtml(t().stopsCount(todayClients.length))}</span>
+                <span>${escapeHtml(t().stopsCount(totalStops))}</span>
                 <span>·</span>
-                <span>${escapeHtml(t().missedTodayMeta(state.missedToday.length))}</span>
+                <span>${escapeHtml(t().missedTodayMeta(missedCount))}</span>
                 ${newClientsCount > 0 ? `<span>·</span><span style="color:#86EFAC;font-weight:700;">${escapeHtml(t().newClientsAlert(newClientsCount))}</span>` : ''}
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="transform:scaleX(${progressRatio});"></div>
               </div>
               <button class="start-route-btn pressable" data-start-route="1">
                 <span>${escapeHtml(t().startRouteBtn)}</span>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
               </button>
+              <div class="last-synced">${escapeHtml(t().lastSynced(state.lastSynced))}</div>
             </section>
 
-            <section class="dash-card ${cls}" ${delay(1)}>
+            <section class="dash-card ${cls}" style="${animate ? 'animation-delay:45ms' : ''}">
               <div class="dash-card-head">
                 <span class="dash-card-title">${escapeHtml(t().morningBagCount)}</span>
                 <span class="dash-card-meta">${escapeHtml(t().daysShort[todayIdx])}</span>
               </div>
-              <div class="pills-row">
-                ${
-                  bagPills.length
-                    ? bagPills.map((p) => renderPubPillHtml(p.label, p.qty, p.cls)).join('')
-                    : `<span class="dash-card-meta">0</span>`
-                }
+              <div class="bag-list">
+                ${bagRows
+                  .map(
+                    (r) => `
+                      <div class="bag-row ${r.cls} ${r.qty === 0 ? 'zero' : ''}">
+                        <span class="bag-left">
+                          <span class="bag-dot"></span>
+                          <span class="bag-name">${escapeHtml(r.label)}</span>
+                        </span>
+                        <span class="bag-qty-box ${r.qty === 0 ? 'zero' : ''}">${r.qty > 0 ? r.qty : '—'}</span>
+                      </div>
+                    `
+                  )
+                  .join('')}
               </div>
-            </section>
-
-            <section class="dash-card ${cls}" ${delay(2)}>
-              <div class="dash-card-head">
-                <span class="dash-card-title">${escapeHtml(t().pendingMagazines)}</span>
-                <span class="dash-card-meta">${pendingBatches.length}</span>
-              </div>
-              ${
-                pendingBatches.length
-                  ? `<div class="wallet-stack">${pendingBatches.map(renderWalletCardHtml).join('')}</div>`
-                  : `<div style="font-size:13px;color:var(--text-muted);">${escapeHtml(t().allMagsDelivered)}</div>`
-              }
-            </section>
-
-            <section class="dash-card pressable ${cls}" ${delay(3)} data-goto-messages="1" style="cursor:pointer;">
-              <div class="dash-card-head">
-                <span class="dash-card-title">${escapeHtml(t().messagesCard)}</span>
-                ${
-                  unread > 0
-                    ? `<span class="unread-pill">${escapeHtml(t().unreadCount(unread))}</span>`
-                    : `<span class="dash-card-meta">${escapeHtml(t().noNewMessages)}</span>`
-                }
-              </div>
-              ${
-                latestMsg
-                  ? (() => {
-                      const { primary, secondary } = formatMessageDisplay(latestMsg);
-                      return `
-                        <div class="msg-primary">${escapeHtml(primary)}</div>
-                        ${secondary ? `<div class="msg-secondary">${escapeHtml(secondary)}</div>` : ''}
-                      `;
-                    })()
-                  : `<div style="font-size:13px;color:var(--text-muted);">${escapeHtml(t().noMessages)}</div>`
-              }
             </section>
           </div>
         `;
@@ -2126,33 +2460,38 @@
 
       function renderClientCardHtml(client, isNewSection, staggerIdx) {
         const isMag = hasMagazines(client);
+        const hasMonde = Number(client.monde_qty) > 0;
+        const cardVariant = isMag && hasMonde ? 'card-monde-mag' : isMag ? 'card-mag' : '';
         const missedEntry = state.missedToday.find((m) => m.id === client.id);
         const pills = getClientPills(client);
         const showHandle = isNewSection || state.reorderMode;
         const doorCode = cleanDoorCode(client.door_code);
         const isBiz = isBusinessName(client.name);
-        const staggerAttr = staggerIdx >= 0 ? `style="animation-delay:${staggerIdx * 20}ms"` : '';
+        const staggerAttr = staggerIdx >= 0 ? `style="animation-delay:${staggerIdx * 18}ms"` : '';
         const staggerCls = staggerIdx >= 0 ? 'stagger-card' : '';
 
-        const personSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
-        const buildingSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg>`;
-        const keySvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5L19 11"/></svg>`;
-        const pinSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+        const personSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
+        const buildingSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg>`;
+        const keySvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5L19 11"/></svg>`;
+        const pinSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
         return `
           <div class="swipe-wrapper ${staggerCls}" ${staggerAttr} data-id="${escapeHtml(client.id)}" data-new="${isNewSection ? '1' : '0'}">
-            <div class="swipe-bg">${escapeHtml(t().swipeMissed)}</div>
-            <div class="client-card ${isMag ? 'is-mag' : ''} ${missedEntry ? 'is-missed' : ''}" data-card-id="${escapeHtml(client.id)}">
+            <div class="swipe-bg">
+              <span class="swipe-bg-edit">✎ ${escapeHtml(t().swipeEdit)}</span>
+              <span class="swipe-bg-missed">${escapeHtml(t().swipeMissed)} ✕</span>
+            </div>
+            <div class="client-card ${cardVariant} ${missedEntry ? 'is-missed' : ''}" data-card-id="${escapeHtml(client.id)}">
               <div class="card-street-row">
                 ${client.number ? `<span class="house-badge">${escapeHtml(client.number)}</span>` : ''}
                 <span class="street-pill">${escapeHtml(client.street || '—')}</span>
                 ${doorCode ? `<span class="door-pill">${keySvg}<span>${escapeHtml(doorCode)}</span></span>` : ''}
                 ${isNewSection ? `<span class="new-badge">NEW</span><button class="small-btn pressable" data-place-id="${escapeHtml(client.id)}">${escapeHtml(t().placeBtn)}</button>` : ''}
-                <a class="map-pin-btn pressable" href="${buildMapsUrl(client)}" target="_blank" rel="noopener noreferrer" aria-label="Open in Maps" title="Open in Maps">${pinSvg}</a>
+                <a class="map-pin-btn pressable" href="${buildMapsUrl(client)}" target="_blank" rel="noopener noreferrer" aria-label="Open in Maps">${pinSvg}</a>
                 ${
                   showHandle
                     ? `<span class="drag-handle" data-drag-id="${escapeHtml(client.id)}" aria-label="Drag to reorder">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                           <circle cx="9" cy="6" r="2"/><circle cx="15" cy="6" r="2"/>
                           <circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/>
                           <circle cx="9" cy="18" r="2"/><circle cx="15" cy="18" r="2"/>
@@ -2243,7 +2582,7 @@
                     return `
                       <div class="msg-item ${isNew ? 'unread' : ''}">
                         <div class="msg-meta">
-                          <span>${escapeHtml(m.date || '')}${isNew ? ' · <strong style="color:#FCD34D;">NEW</strong>' : ''}</span>
+                          <span>${escapeHtml(m.date || '')}${isNew ? ' · <strong style="color:#FDE68A;">NEW</strong>' : ''}</span>
                           <span>${escapeHtml(m.tour || '')}</span>
                         </div>
                         <div class="msg-primary">${escapeHtml(primary)}</div>
@@ -2258,27 +2597,81 @@
       }
 
       function renderSettingsView() {
+        const avatarInner = state.profile.photo
+          ? `<img src="${state.profile.photo}" alt="Profile" />`
+          : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
+
         return `
-          <div class="dash-card">
-            <h2 class="sheet-title">${escapeHtml(t().settingsTitle)}</h2>
-            <p class="sheet-sub">${escapeHtml(t().settingsSub)}</p>
+          <div class="dash-grid">
+            <section class="dash-card">
+              <h2 class="sheet-title">${escapeHtml(t().profileTitle)}</h2>
+              <p class="sheet-sub">${escapeHtml(t().profileSub)}</p>
+              <div class="profile-row">
+                <label class="profile-avatar-btn pressable" for="profilePhotoInput" title="Pick photo">
+                  ${avatarInner}
+                </label>
+                <input id="profilePhotoInput" type="file" accept="image/*" style="display:none;" />
+                <div style="font-size:13px;color:var(--text-muted);line-height:1.4;">
+                  <strong style="color:var(--text);font-size:15px;">${escapeHtml(state.profile.name || 'Courier')}</strong><br/>
+                  ${escapeHtml(t().profilePhotoHint)}
+                </div>
+              </div>
+              <label class="field-label" for="profileNameInput">${escapeHtml(t().courierName)}</label>
+              <input id="profileNameInput" class="text-input" type="text" value="${escapeHtml(state.profile.name || '')}" />
+              <label class="field-label" for="profileRouteInput">${escapeHtml(t().routeName)}</label>
+              <input id="profileRouteInput" class="text-input" type="text" value="${escapeHtml(state.profile.routeName || 'Tournée Boucle')}" />
+              <div class="sheet-footer">
+                <button id="saveProfileBtn" class="btn primary pressable">${escapeHtml(t().saveProfile)}</button>
+              </div>
+            </section>
 
-            <label class="field-label">${escapeHtml(t().language)}</label>
-            <div class="lang-toggle">
-              <button class="lang-opt pressable ${state.lang === 'en' ? 'active' : ''}" data-set-lang="en">English</button>
-              <button class="lang-opt pressable ${state.lang === 'fr' ? 'active' : ''}" data-set-lang="fr">Français</button>
-            </div>
+            <section class="dash-card">
+              <h2 class="sheet-title">${escapeHtml(t().settingsTitle)}</h2>
+              <p class="sheet-sub">${escapeHtml(t().settingsSub)}</p>
 
-            <label class="field-label" for="apiUrlInput">${escapeHtml(t().apiUrlLabel)}</label>
-            <input id="apiUrlInput" class="text-input" type="url" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
+              <label class="field-label">${escapeHtml(t().language)}</label>
+              <div class="lang-toggle">
+                <button class="lang-opt pressable ${state.lang === 'en' ? 'active' : ''}" data-set-lang="en">English</button>
+                <button class="lang-opt pressable ${state.lang === 'fr' ? 'active' : ''}" data-set-lang="fr">Français</button>
+              </div>
 
-            <div style="margin-top:12px;font-size:12.5px;color:var(--text-muted);">${escapeHtml(t().queueInfo(state.queue.length))}</div>
+              <label class="field-label" for="apiUrlInput">${escapeHtml(t().apiUrlLabel)}</label>
+              <input id="apiUrlInput" class="text-input" type="url" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
 
-            <div class="sheet-footer">
-              <button id="settingsSaveBtn" class="btn primary pressable">${escapeHtml(t().saveSync)}</button>
-            </div>
+              <div style="margin-top:12px;font-size:12.5px;color:var(--text-muted);">${escapeHtml(t().queueInfo(state.queue.length))}</div>
+
+              <div class="sheet-footer">
+                <button id="settingsSaveBtn" class="btn primary pressable">${escapeHtml(t().saveSync)}</button>
+              </div>
+            </section>
           </div>
         `;
+      }
+
+      function handleProfilePhotoPick(e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const size = 160;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            state.profile.photo = canvas.toDataURL('image/jpeg', 0.78);
+            saveProfile();
+            render(false);
+            showToast(t().profileSaved);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
       }
 
       let swipeState = null;
@@ -2319,15 +2712,19 @@
               swipeState.cancelled = true;
               return;
             }
-            if (dx < -16 && Math.abs(dx) > Math.abs(dy) * 2) {
+            if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 2) {
               swipeState.locked = true;
             }
           }
 
           if (swipeState.locked) {
-            swipeState.dx = Math.max(-140, Math.min(0, dx));
+            swipeState.dx = Math.max(-140, Math.min(140, dx));
             swipeState.card.style.transition = 'none';
             swipeState.card.style.transform = `translateX(${swipeState.dx}px)`;
+            if (swipeState.wrapper) {
+              swipeState.wrapper.classList.toggle('swiping-left', swipeState.dx < -15);
+              swipeState.wrapper.classList.toggle('swiping-right', swipeState.dx > 15);
+            }
           }
         },
         { passive: true }
@@ -2335,13 +2732,15 @@
 
       document.addEventListener('touchend', () => {
         if (!swipeState) return;
-        const { card, id, dx, dy, locked, cancelled } = swipeState;
+        const { card, wrapper, id, dx, dy, locked, cancelled } = swipeState;
         card.style.transition = '';
         card.style.transform = '';
+        if (wrapper) wrapper.classList.remove('swiping-left', 'swiping-right');
         swipeState = null;
 
-        if (!cancelled && locked && -dx > 90 && Math.abs(dx) > Math.abs(dy) * 2) {
-          openMissedModal(id);
+        if (!cancelled && locked && Math.abs(dx) > Math.abs(dy) * 2) {
+          if (dx < -90) openMissedModal(id);
+          else if (dx > 90) openClientModal(id);
         }
       });
 
@@ -2414,7 +2813,6 @@
         else newOrder = Math.round(((prev.order || 0) + (next.order || 0)) / 2);
 
         const needsRespace = (prev && newOrder === prev.order) || (next && newOrder === next.order);
-
         moved.status = 'Active';
         moved.order = newOrder;
 
@@ -2470,28 +2868,28 @@
         openModal('missedModal');
       }
 
-      async function confirmMissed() {
+      function confirmMissed() {
         const client = state.modalClient;
         if (!client) return;
         const reason = state.selectedReason || t().reasons[0];
         const note = document.getElementById('missedNoteInput').value.trim();
         const address = formatAddress(client);
+        const prevMissed = structuredClone(state.missedToday);
 
         state.missedToday = state.missedToday.filter((m) => m.id !== client.id);
         state.missedToday.push({ id: client.id, client_name: client.name, address, reason, note });
         saveMissedToday();
         closeModal('missedModal');
-        showToast(t().missedLogged);
 
         const wrapper = document.querySelector(`.swipe-wrapper[data-id="${CSS.escape(client.id)}"]`);
         if (wrapper) {
           wrapper.classList.add('collapsing');
-          setTimeout(() => render(false), 220);
+          setTimeout(() => render(false), 200);
         } else {
           render(false);
         }
 
-        await apiPost({
+        const payload = {
           action: 'logMissed',
           date: todayIso(),
           day: I18N.en.daysShort[state.selectedDay],
@@ -2499,6 +2897,106 @@
           address,
           reason,
           note,
+        };
+
+        showToast(t().missedLogged, {
+          onCommit: () => apiPost(payload),
+          onUndo: () => {
+            state.missedToday = prevMissed;
+            saveMissedToday();
+            render(false);
+          },
+        });
+      }
+
+      function openClientModal(clientId = null) {
+        const client = clientId ? state.clients.find((c) => c.id === clientId) : null;
+        state.editingClientId = client ? client.id : null;
+
+        document.getElementById('clientModalTitle').textContent = client ? t().editClientTitle : t().addClientTitle;
+        document.getElementById('clientModalSub').textContent = t().clientSub;
+        document.getElementById('clientCancelBtn').textContent = t().cancel;
+        document.getElementById('clientSaveBtn').textContent = t().saveClient;
+        document.getElementById('stopClientBtn').textContent = t().markStopped;
+        document.getElementById('stopClientWrap').style.display = client ? 'block' : 'none';
+
+        document.getElementById('cNumber').value = client ? client.number || '' : '';
+        document.getElementById('cDoorCode').value = client ? client.door_code || '' : '';
+        document.getElementById('cStreet').value = client ? client.street || '' : '';
+        document.getElementById('cName').value = client ? client.name || '' : '';
+        document.getElementById('cNote').value = client ? client.note || '' : '';
+        document.getElementById('cErQty').value = client ? Number(client.er_qty) || 0 : 1;
+        document.getElementById('cMondeQty').value = client ? Number(client.monde_qty) || 0 : 0;
+        document.getElementById('cErEdition').value = client ? client.er_edition || '' : '';
+        document.getElementById('cDays').value = client ? client.days || 'LMMJVSD' : 'LMMJVSD';
+        document.getElementById('cMagazines').value = client ? client.magazines || '' : '';
+        document.getElementById('cMagDay').value = client ? client.mag_day || '' : '';
+
+        openModal('clientModal');
+      }
+
+      async function saveClientFromModal() {
+        const fields = {
+          number: document.getElementById('cNumber').value.trim(),
+          door_code: document.getElementById('cDoorCode').value.trim(),
+          street: document.getElementById('cStreet').value.trim(),
+          name: document.getElementById('cName').value.trim(),
+          note: document.getElementById('cNote').value.trim(),
+          er_qty: Math.max(0, Number(document.getElementById('cErQty').value) || 0),
+          monde_qty: Math.max(0, Number(document.getElementById('cMondeQty').value) || 0),
+          er_edition: document.getElementById('cErEdition').value.trim(),
+          days: document.getElementById('cDays').value.trim().toUpperCase() || 'LMMJVSD',
+          magazines: document.getElementById('cMagazines').value.trim(),
+          mag_day: document.getElementById('cMagDay').value.trim(),
+        };
+
+        if (!fields.street && !fields.name) return;
+
+        if (state.editingClientId) {
+          const client = state.clients.find((c) => c.id === state.editingClientId);
+          if (!client) return;
+          Object.assign(client, fields);
+          saveCache();
+          closeModal('clientModal');
+          render(false);
+          showToast(t().clientUpdated);
+          await apiPost({ action: 'updateClient', client });
+        } else {
+          const maxOrder = state.clients.reduce((m, c) => Math.max(m, Number(c.order) || 0), 0);
+          const newClient = {
+            id: 'c_' + Date.now(),
+            order: maxOrder + 10,
+            ...fields,
+            status: 'Active',
+            email_alert: '',
+          };
+          state.clients.push(newClient);
+          saveCache();
+          closeModal('clientModal');
+          render(false);
+          showToast(t().clientAdded);
+          await apiPost({ action: 'addClient', client: newClient });
+        }
+      }
+
+      function stopEditingClient() {
+        const id = state.editingClientId;
+        const client = state.clients.find((c) => c.id === id);
+        if (!client) return;
+
+        const prevStatus = client.status;
+        client.status = 'Stopped';
+        saveCache();
+        closeModal('clientModal');
+        render(false);
+
+        showToast(t().clientStopped, {
+          onCommit: () => apiPost({ action: 'stopClient', id }),
+          onUndo: () => {
+            client.status = prevStatus || 'Active';
+            saveCache();
+            render(false);
+          },
         });
       }
 
@@ -2580,11 +3078,6 @@
           return;
         }
 
-        if (e.target.closest('[data-goto-messages]')) {
-          setTab('messages');
-          return;
-        }
-
         if (e.target.closest('[data-goto-settings]')) {
           setTab('settings');
           return;
@@ -2661,6 +3154,17 @@
           return;
         }
 
+        if (e.target.id === 'saveProfileBtn') {
+          const nInp = document.getElementById('profileNameInput');
+          const rInp = document.getElementById('profileRouteInput');
+          if (nInp) state.profile.name = nInp.value.trim();
+          if (rInp) state.profile.routeName = rInp.value.trim() || 'Tournée Boucle';
+          saveProfile();
+          renderNavAndHeader();
+          showToast(t().profileSaved);
+          return;
+        }
+
         if (e.target.id === 'settingsSaveBtn') {
           const inp = document.getElementById('apiUrlInput');
           if (inp) {
@@ -2676,15 +3180,20 @@
         }
       });
 
+      document.getElementById('wakeLockBtn').addEventListener('click', toggleWakeLock);
+      document.getElementById('addClientBtn').addEventListener('click', () => openClientModal(null));
       document.getElementById('reorderToggleBtn').addEventListener('click', () => {
         state.reorderMode = !state.reorderMode;
         showToast(state.reorderMode ? t().reorderOn : t().reorderOff);
         render(false);
       });
-
       document.getElementById('syncBtn').addEventListener('click', () => syncFromServer(false));
+
       document.getElementById('missedCancelBtn').addEventListener('click', () => closeModal('missedModal'));
       document.getElementById('missedConfirmBtn').addEventListener('click', confirmMissed);
+      document.getElementById('clientCancelBtn').addEventListener('click', () => closeModal('clientModal'));
+      document.getElementById('clientSaveBtn').addEventListener('click', saveClientFromModal);
+      document.getElementById('stopClientBtn').addEventListener('click', stopEditingClient);
       document.getElementById('finishCancelBtn').addEventListener('click', () => closeModal('finishModal'));
       document.getElementById('finishConfirmBtn').addEventListener('click', confirmFinishTour);
       document.getElementById('placeCancelBtn').addEventListener('click', () => closeModal('placeModal'));
@@ -2700,6 +3209,10 @@
         syncFromServer(true);
       });
       window.addEventListener('offline', updateSyncIndicators);
+
+      try {
+        history.replaceState({ tab: 'home', batchFilter: null }, '');
+      } catch {}
 
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {

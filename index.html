@@ -1464,6 +1464,7 @@
           wakeOn: 'Screen Wake Lock ON',
           wakeOff: 'Screen Wake Lock OFF',
           wakeUnsupported: 'Wake Lock not supported on this browser',
+          mairieNotice: (n) => `Mairie: ${n} instead of 18`,
           queueInfo: (n) => (n > 0 ? `${n} offline action(s) waiting to sync.` : 'All changes synced.'),
         },
         fr: {
@@ -1550,6 +1551,7 @@
           wakeOn: 'Écran maintenu allumé ACTIVÉ',
           wakeOff: 'Écran maintenu allumé DÉSACTIVÉ',
           wakeUnsupported: 'Wake Lock non pris en charge par ce navigateur',
+          mairieNotice: (n) => `Mairie : ${n} au lieu de 18`,
           queueInfo: (n) => (n > 0 ? `${n} action(s) hors ligne en attente.` : 'Tout est synchronisé.'),
         },
       };
@@ -1700,6 +1702,7 @@
         clients: [],
         messages: [],
         magStatus: [],
+        mairieCount: null,
         missedToday: loadMissedToday(),
         queue: loadJson(LS.QUEUE, []),
         syncing: false,
@@ -1728,6 +1731,7 @@
             clients: state.clients,
             messages: state.messages,
             magStatus: state.magStatus,
+            mairieCount: state.mairieCount,
             savedAt: Date.now(),
           })
         );
@@ -2088,6 +2092,7 @@
             state.clients = cached.clients;
             state.messages = cached.messages || [];
             state.magStatus = cached.magStatus || [];
+            state.mairieCount = cached.mairieCount !== undefined ? cached.mairieCount : null;
           } else {
             state.clients = structuredClone(DEMO_DATA.clients);
             state.messages = structuredClone(DEMO_DATA.messages);
@@ -2110,6 +2115,7 @@
           state.clients = (data.clients || []).sort((a, b) => (a.order || 0) - (b.order || 0));
           state.messages = data.messages || [];
           state.magStatus = data.magStatus || [];
+          state.mairieCount = data.mairieCount !== undefined ? data.mairieCount : null;
           state.lastSynced = formatHHMM(new Date());
           localStorage.setItem(LS.LAST_SYNC, state.lastSynced);
           saveCache();
@@ -2120,6 +2126,7 @@
             state.clients = cached.clients || [];
             state.messages = cached.messages || [];
             state.magStatus = cached.magStatus || [];
+            state.mairieCount = cached.mairieCount !== undefined ? cached.mairieCount : null;
           }
           if (!silent) showToast(t().syncFailed);
         } finally {
@@ -2176,7 +2183,15 @@
       function computeBagRows(clients) {
         const totals = { er: 0, ici: 0, monde: 0 };
         clients.forEach((c) => {
-          const erQty = Number(c.er_qty) || 0;
+          let erQty = Number(c.er_qty) || 0;
+          if (
+            state.mairieCount !== null &&
+            state.mairieCount !== 18 &&
+            erQty === 18 &&
+            /mairie/i.test(c.name || '')
+          ) {
+            erQty = state.mairieCount;
+          }
           if (erQty > 0) {
             if (c.er_edition && c.er_edition.trim()) totals.ici += erQty;
             else totals.er += erQty;
@@ -2364,6 +2379,11 @@
                 <span class="dash-card-title">${escapeHtml(t().morningBagCount)}</span>
                 <span class="dash-card-meta">${escapeHtml(t().daysShort[todayIdx])}</span>
               </div>
+              ${
+                state.mairieCount !== null && state.mairieCount !== 18
+                  ? `<div style="margin-bottom:10px;padding:7px 11px;border-radius:10px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#FDE68A;font-size:13px;font-weight:700;">⚠ ${escapeHtml(t().mairieNotice(state.mairieCount))}</div>`
+                  : ''
+              }
               <div class="bag-list">
                 ${bagRows
                   .map(
@@ -3225,6 +3245,7 @@
         state.clients = cached.clients;
         state.messages = cached.messages || [];
         state.magStatus = cached.magStatus || [];
+        state.mairieCount = cached.mairieCount !== undefined ? cached.mairieCount : null;
         render(true);
       }
       syncFromServer(true);

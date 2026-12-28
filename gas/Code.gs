@@ -3,17 +3,13 @@
  * --------------------------------------------------
  * 1. Web App API (doGet / doPost) for the offline-first Android PWA
  * 2. Daily 6:00 PM Gmail parser (parseDailyEmail) reading tour & sender settings from Config tab
+ *    - Parses Messages libres, NOUVEL ABONNEMENT, Stops/Suspensions, A RELIVRER
+ *    - Parses LE MONDE entries & BESANCON MAIRIE LISTE daily count from Distribution sur liste
  * 3. One-click Master Sheet initializer (setupMasterSheet)
- *
- * Deployment:
- *   Deploy -> New deployment -> Web app
- *   Execute as: Me
- *   Who has access: Anyone
  */
 
 const CONFIG = {
   TIMEZONE: 'Europe/Paris',
-  // Optional push notifications via ntfy.sh (disabled by default; leave blank for in-app messages only)
   NTFY_TOPIC: '',
   DEFAULT_SENDER_EMAIL: 'noreply@estrepublicain.fr',
   DEFAULT_TOURS: [
@@ -130,7 +126,27 @@ function readAppConfig_(ss) {
     : CONFIG.DEFAULT_TOURS.slice();
 
   const senderEmail = map.sender_email || CONFIG.DEFAULT_SENDER_EMAIL;
-  return { tours, senderEmail };
+  const mairieCount = map.mairie_count !== undefined && map.mairie_count !== '' ? Number(map.mairie_count) : null;
+  return { tours, senderEmail, mairieCount };
+}
+
+function upsertConfigValue_(ss, key, value, description) {
+  let sheet = ss.getSheetByName(CONFIG.SHEETS.CONFIG);
+  if (!sheet) {
+    sheet = ss.insertSheet(CONFIG.SHEETS.CONFIG);
+    sheet.getRange(1, 1, 1, HEADERS.Config.length).setValues([HEADERS.Config]);
+  }
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const keys = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < keys.length; i++) {
+      if (String(keys[i][0] || '').trim() === key) {
+        sheet.getRange(i + 2, 2).setValue(value);
+        return;
+      }
+    }
+  }
+  sheet.appendRow([key, value, description || '']);
 }
 
 function installDailyTrigger() {
@@ -218,10 +234,12 @@ function doGet(e) {
         }))
         .filter((r) => r.batch && (r.week_start >= currentWeekStart || r.status === 'Pending'));
 
+      const appConfig = readAppConfig_(ss);
       return jsonResponse_({
         ok: true,
         serverTime: nowIso_(),
         weekStart: currentWeekStart,
+        mairieCount: appConfig.mairieCount,
         clients,
         messages,
         magStatus,
@@ -244,41 +262,15 @@ function doPost(e) {
     const action = body.action;
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    if (action === 'saveOrder') {
-      return jsonResponse_(handleSaveOrder_(ss, body));
-    }
-
-    if (action === 'logMissed') {
-      return jsonResponse_(handleLogMissed_(ss, body));
-    }
-
-    if (action === 'completeTour') {
-      return jsonResponse_(handleCompleteTour_(ss, body));
-    }
-
-    if (action === 'updateMagStatus') {
-      return jsonResponse_(handleUpdateMagStatus_(ss, body));
-    }
-
-    if (action === 'addClient') {
-      return jsonResponse_(handleAddClient_(ss, body));
-    }
-
-    if (action === 'updateClient') {
-      return jsonResponse_(handleUpdateClient_(ss, body));
-    }
-
-    if (action === 'stopClient') {
-      return jsonResponse_(handleStopClient_(ss, body));
-    }
-
-    if (action === 'undoStopClient') {
-      return jsonResponse_(handleUndoStopClient_(ss, body));
-    }
-
-    if (action === 'dismissAlert') {
-      return jsonResponse_(handleDismissMessagePin_(ss, body));
-    }
+    if (action === 'saveOrder') return jsonResponse_(handleSaveOrder_(ss, body));
+    if (action === 'logMissed') return jsonResponse_(handleLogMissed_(ss, body));
+    if (action === 'completeTour') return jsonResponse_(handleCompleteTour_(ss, body));
+    if (action === 'updateMagStatus') return jsonResponse_(handleUpdateMagStatus_(ss, body));
+    if (action === 'addClient') return jsonResponse_(handleAddClient_(ss, body));
+    if (action === 'updateClient') return jsonResponse_(handleUpdateClient_(ss, body));
+    if (action === 'stopClient') return jsonResponse_(handleStopClient_(ss, body));
+    if (action === 'undoStopClient') return jsonResponse_(handleUndoStopClient_(ss, body));
+    if (action === 'dismissAlert') return jsonResponse_(handleDismissMessagePin_(ss, body));
 
     return jsonResponse_({ ok: false, error: 'Unknown POST action: ' + action });
   } catch (err) {
@@ -300,9 +292,7 @@ function handleSaveOrder_(ss, body) {
       ? [{ id: body.id, order: body.order, status: body.status || 'Active' }]
       : [];
 
-  if (!updates.length) {
-    return { ok: false, error: 'No updates provided' };
-  }
+  if (!updates.length) return { ok: false, error: 'No updates provided' };
 
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return { ok: true, updated: 0 };
@@ -603,10 +593,35 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
 
   const seenFreeMessages = {};
   const newAlertsForPush = [];
-  const summary = { messagesLibres: 0, newSubs: 0, stops: 0, reactivated: 0 };
+  const allMondeEntries = [];
+  let hasDistributionSection = false;
+  let hasMairieDistribution = false;
+  let mairieCount = 0;
+
+  const summary = {
+    messagesLibres: 0,
+    newSubs: 0,
+    stops: 0,
+    reactivated: 0,
+    mondeUpdated: 0,
+    mondeCleared: 0,
+    mondeAdded: 0,
+    mairieCount: null,
+  };
 
   tourSections.forEach(({ tour, content }) => {
     const sections = parseTourSections_(content);
+
+    if (sections.hasDistributionSection) {
+      hasDistributionSection = true;
+      if (sections.mondeEntries.length) {
+        allMondeEntries.push(...sections.mondeEntries);
+      }
+      if (/MAIRIE\s+LISTE/i.test(tour)) {
+        hasMairieDistribution = true;
+        mairieCount += sections.mairieErCount;
+      }
+    }
 
     sections.messagesLibres.forEach((frLine) => {
       const key = normalizeKey_(frLine);
@@ -629,9 +644,7 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
     });
 
     sections.stops.forEach((stop) => {
-      if (markClientStopped_(ss, stop)) {
-        summary.stops++;
-      }
+      if (markClientStopped_(ss, stop)) summary.stops++;
     });
 
     sections.reactivations.forEach((sub) => {
@@ -644,11 +657,39 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
     });
 
     sections.newSubs.forEach((sub) => {
-      if (appendNewClient_(ss, sub)) {
-        summary.newSubs++;
-      }
+      if (appendNewClient_(ss, sub)) summary.newSubs++;
     });
   });
+
+  if (hasDistributionSection) {
+    const mondeRes = syncLeMondeFromDistribution_(ss, allMondeEntries);
+    summary.mondeUpdated = mondeRes.updated;
+    summary.mondeCleared = mondeRes.cleared;
+    summary.mondeAdded = mondeRes.added;
+  }
+
+  if (hasMairieDistribution) {
+    summary.mairieCount = mairieCount;
+    upsertConfigValue_(
+      ss,
+      'mairie_count',
+      mairieCount,
+      "Latest daily BESANCON MAIRIE LISTE L'Est Républicain count (baseline: 18)"
+    );
+    if (mairieCount !== 18) {
+      const msgSheet = ss.getSheetByName(CONFIG.SHEETS.MESSAGES);
+      if (msgSheet) {
+        msgSheet.appendRow([
+          dateStr,
+          'BESANCON MAIRIE LISTE',
+          'Mairie: ' + mairieCount + ' instead of 18',
+          'Mairie : ' + mairieCount + ' au lieu de 18',
+          true,
+          'Mairie',
+        ]);
+      }
+    }
+  }
 
   if (newAlertsForPush.length && CONFIG.NTFY_TOPIC) {
     const payload = newAlertsForPush
@@ -692,6 +733,9 @@ function parseTourSections_(tourContent) {
     newSubs: [],
     stops: [],
     reactivations: [],
+    hasDistributionSection: false,
+    mondeEntries: [],
+    mairieErCount: 0,
   };
 
   const lines = String(tourContent || '').split('\n');
@@ -708,6 +752,10 @@ function parseTourSections_(tourContent) {
         .map((l) => l.trim())
         .filter((l) => l.length > 2 && !/^aucun/i.test(l) && !/^tourn[ée]e\s*:/i.test(l))
         .forEach((l) => out.messagesLibres.push(l));
+    } else if (mode === 'distribution') {
+      const dist = parseDistributionSurListe_(buffer);
+      out.mondeEntries.push(...dist.mondeEntries);
+      out.mairieErCount += dist.mairieErCount;
     } else {
       const records = parseSubscriberBlocks_(buffer);
       if (mode === 'new') out.newSubs.push(...records);
@@ -727,7 +775,8 @@ function parseTourSections_(tourContent) {
     if (/^Messages du jour\b/i.test(line)) {
       flushBuffer();
       if (/Distribution sur liste/i.test(line)) {
-        mode = 'ignore';
+        out.hasDistributionSection = true;
+        mode = 'distribution';
       } else if (/NOUVEL ABONNEMENT/i.test(line)) {
         mode = 'new';
       } else if (/NE PLUS SERVIR|Fin de l['’]abonnement|D[ée]but de suspension/i.test(line)) {
@@ -745,6 +794,159 @@ function parseTourSections_(tourContent) {
   });
   flushBuffer();
   return out;
+}
+
+function parseDistributionSurListe_(lines) {
+  const mondeEntries = [];
+  let mairieErCount = 0;
+  const cleanLines = lines.map((l) => String(l || '').trim()).filter(Boolean);
+
+  for (let i = 0; i < cleanLines.length; i++) {
+    const line = cleanLines[i];
+
+    if (/^L['’]EST REPUBLICAIN\b/i.test(line)) {
+      const qtyMatch = line.match(/(\d+)\s+EX\b/i);
+      mairieErCount += qtyMatch ? Number(qtyMatch[1]) || 1 : 1;
+      continue;
+    }
+
+    if (/^LE MONDE\b/i.test(line)) {
+      const prevLine = i > 0 ? cleanLines[i - 1] : '';
+      const qtyMatch = line.match(/(\d+)\s+EX\b/i);
+      const daysMatch = line.match(/\bEX\s+([LMMJVSD]{1,7})\b/i);
+      const idMatch = line.match(/\((\d+)\)\s*$/);
+
+      const parsedAddr = parseInlineSubscriberLine_(prevLine);
+      mondeEntries.push({
+        id: idMatch ? idMatch[1] : '',
+        name: parsedAddr.name,
+        number: parsedAddr.number,
+        street: parsedAddr.street,
+        qty: qtyMatch ? Number(qtyMatch[1]) || 1 : 1,
+        days: daysMatch ? daysMatch[1].toUpperCase() : 'MMJVSD',
+        raw: prevLine + '\n' + line,
+      });
+    }
+  }
+
+  return { mondeEntries, mairieErCount };
+}
+
+function parseInlineSubscriberLine_(line) {
+  const withoutCity = String(line || '')
+    .replace(/\s+\d{5}\s+BESANCON(?:\s+CEDEX)?\s*$/i, '')
+    .trim();
+
+  const m = withoutCity.match(
+    /^(.+?)\s+(\d+(?:\s+[A-Z])?)\s+((?:GRANDE\s+RUE|RUE|PLACE|AVENUE|AV\.?|BOULEVARD|BD\.?|IMPASSE|SQUARE|QUAI|COURS|CHEMIN|PASSAGE|FAUBOURG)\b.*)$/i
+  );
+  if (m) {
+    return { name: m[1].trim(), number: m[2].trim(), street: m[3].trim() };
+  }
+  return { name: withoutCity, number: '', street: '' };
+}
+
+function syncLeMondeFromDistribution_(ss, mondeEntries) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.CLIENTS);
+  if (!sheet || sheet.getLastRow() < 2) return { updated: 0, cleared: 0, added: 0 };
+
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h).trim());
+  const idIdx = headers.indexOf('id');
+  const streetIdx = headers.indexOf('street');
+  const numIdx = headers.indexOf('number');
+  const nameIdx = headers.indexOf('name');
+  const mondeIdx = headers.indexOf('monde_qty');
+  const statusIdx = headers.indexOf('status');
+
+  if (mondeIdx === -1) return { updated: 0, cleared: 0, added: 0 };
+
+  const data = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastCol).getValues();
+  const matchedRows = {};
+  const unmatched = [];
+
+  mondeEntries.forEach((entry) => {
+    const entryNameKey = normalizeKey_(entry.name).replace(/^(m|mme|mle|mr)\s+/, '');
+    const entryAddrKey = normalizeKey_(entry.number + ' ' + entry.street);
+    let foundRow = -1;
+
+    if (entry.id) {
+      for (let i = 0; i < data.length; i++) {
+        if (String(data[i][idIdx] || '').trim() === entry.id) {
+          foundRow = i + 2;
+          break;
+        }
+      }
+    }
+
+    if (foundRow === -1 && entryAddrKey) {
+      const nameTokens = entryNameKey.split(' ').filter((tok) => tok.length >= 4);
+      for (let i = 0; i < data.length; i++) {
+        const rowAddrKey = normalizeKey_(String(data[i][numIdx] || '') + ' ' + String(data[i][streetIdx] || ''));
+        const rowNameKey = normalizeKey_(data[i][nameIdx]).replace(/^(m|mme|mle|mr)\s+/, '');
+        if (rowAddrKey && rowAddrKey === entryAddrKey) {
+          if (
+            !nameTokens.length ||
+            nameTokens.some((tok) => rowNameKey.indexOf(tok) !== -1) ||
+            (rowNameKey && entryNameKey.indexOf(rowNameKey) !== -1)
+          ) {
+            foundRow = i + 2;
+            break;
+          }
+        }
+      }
+    }
+
+    if (foundRow !== -1) {
+      matchedRows[foundRow] = (matchedRows[foundRow] || 0) + entry.qty;
+    } else {
+      unmatched.push(entry);
+    }
+  });
+
+  let updated = 0;
+  let cleared = 0;
+
+  for (let i = 0; i < data.length; i++) {
+    const rowNum = i + 2;
+    const currentMonde = Number(data[i][mondeIdx]) || 0;
+    const isStopped = statusIdx !== -1 && normalizeStatus_(data[i][statusIdx]) === 'Stopped';
+
+    if (matchedRows[rowNum] !== undefined) {
+      const nextQty = matchedRows[rowNum];
+      if (currentMonde !== nextQty) {
+        sheet.getRange(rowNum, mondeIdx + 1).setValue(nextQty);
+      }
+      updated++;
+    } else if (currentMonde > 0 && !isStopped) {
+      sheet.getRange(rowNum, mondeIdx + 1).setValue(0);
+      cleared++;
+    }
+  }
+
+  let added = 0;
+  unmatched.forEach((entry) => {
+    sheet.appendRow([
+      entry.id || 'monde_' + new Date().getTime(),
+      0,
+      entry.street,
+      entry.number,
+      entry.name,
+      0,
+      '',
+      entry.qty,
+      '',
+      '',
+      entry.days || 'MMJVSD',
+      '',
+      'From email (Le Monde)',
+      'New',
+      '',
+    ]);
+    added++;
+  });
+
+  return { updated, cleared, added };
 }
 
 function parseSubscriberBlocks_(lines) {
@@ -889,9 +1091,7 @@ function escapeRegex_(str) {
 
 function sendNtfyAlert_(title, message, priority) {
   const topic = String(CONFIG.NTFY_TOPIC || '').trim();
-  if (!topic || topic.indexOf('REPLACE_WITH') === 0) {
-    return;
-  }
+  if (!topic || topic.indexOf('REPLACE_WITH') === 0) return;
 
   UrlFetchApp.fetch('https://ntfy.sh/' + encodeURIComponent(topic), {
     method: 'post',

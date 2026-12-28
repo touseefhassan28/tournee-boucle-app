@@ -56,7 +56,6 @@
       color: inherit;
     }
 
-    /* Top Sticky Header */
     .app-header {
       position: sticky;
       top: 0;
@@ -150,7 +149,6 @@
       justify-content: center;
     }
 
-    /* Morning Bag Count Strip */
     .bag-count {
       margin-top: 10px;
       display: flex;
@@ -170,7 +168,6 @@
       white-space: nowrap;
     }
 
-    /* Day Selector + Search */
     .controls-row {
       margin-top: 10px;
       display: flex;
@@ -227,7 +224,6 @@
     }
     .search-clear.visible { display: block; }
 
-    /* Main Container */
     main {
       padding: 12px 12px 24px;
       max-width: 680px;
@@ -260,7 +256,6 @@
       white-space: nowrap;
     }
 
-    /* Pinned Alert Card */
     .alert-card {
       background: linear-gradient(135deg, rgba(229, 169, 60, 0.16), rgba(229, 169, 60, 0.06));
       border: 1px solid rgba(229, 169, 60, 0.4);
@@ -291,7 +286,6 @@
       color: var(--text-muted);
     }
 
-    /* Google Wallet-Style Magazine Stack */
     .wallet-stack {
       display: flex;
       flex-direction: column;
@@ -382,7 +376,6 @@
       color: #F2E6F5;
     }
 
-    /* Section Headings */
     .section-head {
       display: flex;
       align-items: center;
@@ -395,7 +388,6 @@
       color: var(--text-muted);
     }
 
-    /* Pinned New Clients Area */
     .new-clients-zone {
       background: rgba(66, 183, 42, 0.08);
       border: 1px dashed rgba(66, 183, 42, 0.45);
@@ -409,7 +401,6 @@
       margin-bottom: 8px;
     }
 
-    /* Client Cards + Swipe Container */
     .cards-list {
       display: flex;
       flex-direction: column;
@@ -544,7 +535,6 @@
       font-weight: 500;
     }
 
-    /* Publication Capsule Pills */
     .pills-row {
       margin-top: 8px;
       display: flex;
@@ -563,7 +553,6 @@
       letter-spacing: 0.1px;
     }
 
-    /* Exact OLED Capsule Palette */
     .pub-er       { background: #8F2D33; color: #FFDADA; }
     .pub-ici      { background: #9A3F2B; color: #FFE3DA; }
     .pub-monde    { background: #1F6F78; color: #CCF4F7; }
@@ -577,7 +566,6 @@
     .pub-art      { background: #7A4B6A; color: #F5DDF0; }
     .pub-other    { background: #46484C; color: #E4E6EB; }
 
-    /* Expanded Details */
     .card-details {
       margin-top: 11px;
       padding-top: 10px;
@@ -671,7 +659,6 @@
       color: #FFB4B2;
     }
 
-    /* Bottom Finish Tour Bar */
     .bottom-bar {
       position: fixed;
       left: 0;
@@ -702,7 +689,6 @@
     }
     .finish-btn:active { transform: scale(0.99); }
 
-    /* Bottom Sheet / Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -866,7 +852,6 @@
       font-size: 14px;
     }
 
-    /* Toast */
     .toast {
       position: fixed;
       left: 50%;
@@ -893,7 +878,6 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Drag ghost */
     .drag-ghost {
       position: fixed;
       left: 12px;
@@ -906,7 +890,6 @@
   </style>
 </head>
 <body>
-  <!-- Sticky Header -->
   <header class="app-header">
     <div class="header-top">
       <div class="brand">
@@ -973,7 +956,6 @@
     <button id="finishTourBtn" class="finish-btn"></button>
   </div>
 
-  <!-- Missed Delivery Bottom Sheet -->
   <div id="missedModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -989,7 +971,6 @@
     </div>
   </div>
 
-  <!-- Finish Tour Modal -->
   <div id="finishModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -1005,7 +986,6 @@
     </div>
   </div>
 
-  <!-- Messages Log Modal -->
   <div id="messagesModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -1018,7 +998,6 @@
     </div>
   </div>
 
-  <!-- Place New Client Modal (tap fallback for drag-and-drop) -->
   <div id="placeModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -1033,7 +1012,6 @@
     </div>
   </div>
 
-  <!-- Settings Modal -->
   <div id="settingsModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -1064,9 +1042,6 @@
     (() => {
       'use strict';
 
-      /* ======================================================================
-       * DICTIONARY (EN default + FR toggle)
-       * ==================================================================== */
       const I18N = {
         en: {
           daysShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -1198,15 +1173,13 @@
         },
       };
 
-      /* ======================================================================
-       * STORAGE KEYS & DEMO DATA
-       * ==================================================================== */
       const LS = {
         API_URL: 'tb_api_url',
         LANG: 'tb_lang',
         CACHE: 'tb_cache_v1',
         QUEUE: 'tb_offline_queue_v1',
         MISSED_TODAY: 'tb_missed_today_v1',
+        SEEN_MSGS: 'tb_seen_messages_v1',
       };
 
       const DEMO_DATA = {
@@ -1314,9 +1287,6 @@
         ],
       };
 
-      /* ======================================================================
-       * APP STATE
-       * ==================================================================== */
       const state = {
         lang: localStorage.getItem(LS.LANG) || 'en',
         apiUrl: localStorage.getItem(LS.API_URL) || '',
@@ -1338,9 +1308,6 @@
 
       const t = () => I18N[state.lang] || I18N.en;
 
-      /* ======================================================================
-       * HELPERS
-       * ==================================================================== */
       function loadJson(key, fallback) {
         try {
           const raw = localStorage.getItem(key);
@@ -1378,6 +1345,36 @@
           LS.MISSED_TODAY,
           JSON.stringify({ date: todayIso(), items: state.missedToday })
         );
+      }
+
+      function messageKey(m) {
+        return [m.row || '', m.date || '', m.tour || '', m.message_fr || m.text_fr || m.message_en || m.text_en || ''].join('|');
+      }
+
+      function getSeenMessageSet() {
+        return new Set(loadJson(LS.SEEN_MSGS, []));
+      }
+
+      function getUnreadMessagesCount() {
+        const seen = getSeenMessageSet();
+        return state.messages.filter((m) => !seen.has(messageKey(m))).length;
+      }
+
+      function markAllMessagesSeen() {
+        const keys = state.messages.map(messageKey);
+        localStorage.setItem(LS.SEEN_MSGS, JSON.stringify(keys));
+      }
+
+      function formatMessageDisplay(m) {
+        const fr = (m.message_fr || m.text_fr || '').trim();
+        const en = (m.message_en || m.text_en || '').trim();
+        if (state.lang === 'fr') {
+          return { primary: fr || en, secondary: '' };
+        }
+        return {
+          primary: en || fr,
+          secondary: fr && fr !== en ? fr : '',
+        };
       }
 
       function todayIso() {
@@ -1529,9 +1526,6 @@
         return [client.number, client.street].filter(Boolean).join(' ').trim() || client.street || '—';
       }
 
-      /* ======================================================================
-       * NETWORK & OFFLINE QUEUE
-       * ==================================================================== */
       async function apiPost(payload) {
         if (!state.apiUrl) return { ok: true, demo: true };
 
@@ -1640,9 +1634,6 @@
         }
       }
 
-      /* ======================================================================
-       * FILTERING & MORNING BAG COUNT
-       * ==================================================================== */
       function getVisibleRouteClients() {
         const q = state.search.trim().toLowerCase();
         return state.clients
@@ -1695,9 +1686,6 @@
         return chips;
       }
 
-      /* ======================================================================
-       * RENDERING
-       * ==================================================================== */
       function render() {
         updateSyncIndicators();
         renderHeader();
@@ -1730,11 +1718,11 @@
         searchEl.placeholder = t().searchPlaceholder;
         document.getElementById('searchClear').classList.toggle('visible', Boolean(state.search));
 
-        const pinnedCount = state.messages.filter((m) => m.pinned).length;
+        const unreadCount = getUnreadMessagesCount();
         const badge = document.getElementById('alertsBadge');
-        if (pinnedCount > 0) {
+        if (unreadCount > 0) {
           badge.style.display = 'flex';
-          badge.textContent = String(pinnedCount);
+          badge.textContent = String(unreadCount);
         } else {
           badge.style.display = 'none';
         }
@@ -1758,13 +1746,13 @@
           container.innerHTML = '';
           return;
         }
-        const primary = state.lang === 'fr' ? pinned.message_fr || pinned.message_en : pinned.message_en || pinned.message_fr;
-        const secondary = state.lang === 'fr' ? '' : pinned.message_fr;
+        const { primary, secondary } = formatMessageDisplay(pinned);
+        const isUnread = !getSeenMessageSet().has(messageKey(pinned));
 
         container.innerHTML = `
-          <div class="alert-card">
+          <div class="alert-card" id="pinnedAlertCard" style="cursor:pointer;">
             <div class="alert-head">
-              <span>⚠ ${escapeHtml(t().pinnedAlert)} · ${escapeHtml(pinned.date || '')}</span>
+              <span>⚠ ${escapeHtml(t().pinnedAlert)} · ${escapeHtml(pinned.date || '')}${isUnread ? ' <span class="new-badge" style="margin-left:6px;background:#D9534F;color:#fff;">NEW</span>' : ''}</span>
               <span style="opacity:.8">${escapeHtml(pinned.tour || '')}</span>
             </div>
             <div class="alert-body">${escapeHtml(primary)}</div>
@@ -1920,9 +1908,6 @@
         `;
       }
 
-      /* ======================================================================
-       * INTERACTIONS: SWIPE LEFT (MISSED) & POINTER DRAG-AND-DROP
-       * ==================================================================== */
       let swipeState = null;
 
       document.addEventListener(
@@ -2086,9 +2071,6 @@
         await apiPost({ action: 'saveOrder', updates });
       }
 
-      /* ======================================================================
-       * MODALS & ACTIONS
-       * ==================================================================== */
       function openModal(id) {
         document.getElementById(id).classList.add('open');
       }
@@ -2198,6 +2180,7 @@
       }
 
       function openMessagesModal() {
+        const seenBefore = getSeenMessageSet();
         document.getElementById('messagesTitle').textContent = t().messagesTitle;
         document.getElementById('messagesSub').textContent = t().messagesSub;
         document.getElementById('messagesCloseBtn').textContent = t().close;
@@ -2207,24 +2190,29 @@
           listEl.innerHTML = `<div class="empty-state">${escapeHtml(t().noMessages)}</div>`;
         } else {
           listEl.innerHTML = state.messages
-            .map(
-              (m) => `
-                <div class="msg-item">
+            .map((m) => {
+              const { primary, secondary } = formatMessageDisplay(m);
+              const isNew = !seenBefore.has(messageKey(m));
+              return `
+                <div class="msg-item" style="${isNew ? 'border-color:rgba(229,169,60,0.65);' : ''}">
                   <div class="msg-meta">
-                    <span>${escapeHtml(m.date || '')}</span>
+                    <span>${escapeHtml(m.date || '')}${isNew ? ' · <strong style="color:#F7CA74;">NEW</strong>' : ''}</span>
                     <span>${escapeHtml(m.tour || '')}</span>
                   </div>
-                  <div style="font-size:13.5px;line-height:1.4;">${escapeHtml(m.message_en || m.message_fr)}</div>
+                  <div style="font-size:13.5px;line-height:1.4;">${escapeHtml(primary)}</div>
                   ${
-                    m.message_fr && m.message_en && m.message_fr !== m.message_en
-                      ? `<div style="margin-top:6px;font-size:12.5px;color:var(--text-muted);">${escapeHtml(m.message_fr)}</div>`
+                    secondary
+                      ? `<div style="margin-top:6px;font-size:12.5px;color:var(--text-muted);">${escapeHtml(secondary)}</div>`
                       : ''
                   }
                 </div>
-              `
-            )
+              `;
+            })
             .join('');
         }
+        markAllMessagesSeen();
+        renderHeader();
+        renderPinnedAlert();
         openModal('messagesModal');
       }
 
@@ -2268,10 +2256,12 @@
         openModal('settingsModal');
       }
 
-      /* ======================================================================
-       * EVENT LISTENERS
-       * ==================================================================== */
       document.addEventListener('click', async (e) => {
+        if (e.target.closest('#pinnedAlertCard')) {
+          openMessagesModal();
+          return;
+        }
+
         const dayBtn = e.target.closest('.day-pill');
         if (dayBtn) {
           state.selectedDay = Number(dayBtn.dataset.day);
@@ -2414,9 +2404,6 @@
       });
       window.addEventListener('offline', updateSyncIndicators);
 
-      /* ======================================================================
-       * BOOT & SERVICE WORKER REGISTRATION
-       * ==================================================================== */
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js').catch(() => {});

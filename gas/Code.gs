@@ -2,7 +2,7 @@
  * Tournée Boucle — Master Google Apps Script Backend
  * --------------------------------------------------
  * 1. Web App API (doGet / doPost) for the offline-first Android PWA
- * 2. Daily 6:00 PM Gmail parser (parseDailyEmail) + ntfy.sh push alerts
+ * 2. Daily 6:00 PM Gmail parser (parseDailyEmail) reading tour & sender settings from Config tab
  * 3. One-click Master Sheet initializer (setupMasterSheet)
  *
  * Deployment:
@@ -13,10 +13,10 @@
 
 const CONFIG = {
   TIMEZONE: 'Europe/Paris',
-  // Replace with your private ntfy.sh topic (e.g. 'touseef-boucle-8492')
-  NTFY_TOPIC: 'REPLACE_WITH_YOUR_PRIVATE_NTFY_TOPIC',
-  GMAIL_QUERY: 'from:noreply@estrepublicain.fr subject:"Message coiffe" is:unread',
-  TOURS: [
+  // Optional push notifications via ntfy.sh (disabled by default; leave blank for in-app messages only)
+  NTFY_TOPIC: '',
+  DEFAULT_SENDER_EMAIL: 'noreply@estrepublicain.fr',
+  DEFAULT_TOURS: [
     'BESANCON CENTRE - BOUCLE',
     'BESANCON BATTANT',
     'BESANCON MAIRIE LISTE',
@@ -26,6 +26,7 @@ const CONFIG = {
     MESSAGES: 'Messages_Log',
     LOGS: 'Daily_Logs',
     MAG_STATUS: 'Mag_Status',
+    CONFIG: 'Config',
   },
   STOPPED_ROW_COLOR: '#f4cccc',
 };
@@ -51,6 +52,7 @@ const HEADERS = {
   Messages_Log: ['date', 'tour', 'message_en', 'message_fr', 'pinned', 'type'],
   Daily_Logs: ['date', 'day', 'type', 'client_name', 'address', 'reason', 'note'],
   Mag_Status: ['week_start', 'batch', 'status', 'delivered_date'],
+  Config: ['key', 'value', 'description'],
 };
 
 /* ============================================================================
@@ -78,8 +80,57 @@ function setupMasterSheet() {
     }
   });
 
+  ensureDefaultConfig_(ss);
   ensureCurrentWeekMagStatus_(ss);
   Logger.log('Master Sheet setup complete.');
+}
+
+function ensureDefaultConfig_(ss) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.CONFIG);
+  if (!sheet) return;
+
+  const existing = readRecords_(sheet);
+  const defaults = [
+    [
+      'tour_names',
+      CONFIG.DEFAULT_TOURS.join(', '),
+      'Comma-separated tour names to parse from Message coiffe emails',
+    ],
+    [
+      'sender_email',
+      CONFIG.DEFAULT_SENDER_EMAIL,
+      'Sender email address for daily Message coiffe emails',
+    ],
+  ];
+
+  defaults.forEach(([key, value, description]) => {
+    const found = existing.some((r) => String(r.key || '').trim() === key);
+    if (!found) {
+      sheet.appendRow([key, value, description]);
+    }
+  });
+}
+
+function readAppConfig_(ss) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.CONFIG);
+  const map = {};
+  if (sheet) {
+    readRecords_(sheet).forEach((r) => {
+      const k = String(r.key || '').trim();
+      if (k) map[k] = String(r.value || '').trim();
+    });
+  }
+
+  const rawTours = map.tour_names || '';
+  const tours = rawTours
+    ? rawTours
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
+    : CONFIG.DEFAULT_TOURS.slice();
+
+  const senderEmail = map.sender_email || CONFIG.DEFAULT_SENDER_EMAIL;
+  return { tours, senderEmail };
 }
 
 function installDailyTrigger() {
@@ -138,15 +189,21 @@ function doGet(e) {
         .sort((a, b) => a.order - b.order);
 
       const allMessages = readRecords_(ss.getSheetByName(CONFIG.SHEETS.MESSAGES))
-        .map((m, idx) => ({
-          row: idx + 2,
-          date: formatDateValue_(m.date),
-          tour: String(m.tour || '').trim(),
-          message_en: String(m.message_en || '').trim(),
-          message_fr: String(m.message_fr || '').trim(),
-          pinned: toBoolean_(m.pinned),
-          type: String(m.type || 'General').trim(),
-        }))
+        .map((m, idx) => {
+          const en = String(m.message_en || m.text_en || '').trim();
+          const fr = String(m.message_fr || m.text_fr || '').trim();
+          return {
+            row: idx + 2,
+            date: formatDateValue_(m.date),
+            tour: String(m.tour || '').trim(),
+            message_en: en,
+            message_fr: fr,
+            text_en: en,
+            text_fr: fr,
+            pinned: toBoolean_(m.pinned),
+            type: String(m.type || 'General').trim(),
+          };
+        })
         .filter((m) => m.message_en || m.message_fr);
 
       const messages = allMessages.slice(-30).reverse();
@@ -343,14 +400,16 @@ function handleDismissMessagePin_(ss, body) {
 }
 
 /* ============================================================================
- * 3. DAILY 6:00 PM GMAIL PARSER & NTFY.SH ALERTS
+ * 3. DAILY 6:00 PM GMAIL PARSER
  * ========================================================================== */
 
 function parseDailyEmail() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const threads = GmailApp.search(CONFIG.GMAIL_QUERY, 0, 20);
+  const appConfig = readAppConfig_(ss);
+  const query = 'from:' + appConfig.senderEmail + ' subject:"Message coiffe" is:unread';
+  const threads = GmailApp.search(query, 0, 20);
   if (!threads.length) {
-    Logger.log('No unread Message coiffe emails found.');
+    Logger.log('No unread Message coiffe emails found for query: ' + query);
     return;
   }
 
@@ -360,7 +419,7 @@ function parseDailyEmail() {
       if (!msg.isUnread()) return;
       const bodyText = msg.getPlainBody() || stripHtml_(msg.getBody());
       const msgDate = Utilities.formatDate(msg.getDate(), CONFIG.TIMEZONE, 'yyyy-MM-dd');
-      processEmailBody_(ss, bodyText, msgDate);
+      processEmailBody_(ss, bodyText, msgDate, appConfig.tours);
     });
     thread.markRead();
   });
@@ -368,12 +427,14 @@ function parseDailyEmail() {
 
 function testParseEmailText(rawText) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  processEmailBody_(ss, rawText, todayIso_());
+  const appConfig = readAppConfig_(ss);
+  return processEmailBody_(ss, rawText, todayIso_(), appConfig.tours);
 }
 
-function processEmailBody_(ss, rawText, dateStr) {
+function processEmailBody_(ss, rawText, dateStr, configuredTours) {
   const text = String(rawText || '').replace(/\r\n/g, '\n');
-  const tourSections = splitByTours_(text);
+  const tours = Array.isArray(configuredTours) && configuredTours.length ? configuredTours : CONFIG.DEFAULT_TOURS;
+  const tourSections = splitByTours_(text, tours);
 
   const seenFreeMessages = {};
   const newAlertsForPush = [];
@@ -428,8 +489,8 @@ function processEmailBody_(ss, rawText, dateStr) {
     });
   });
 
-  // 5. Send consolidated ntfy.sh push notification if any Messages libres were found
-  if (newAlertsForPush.length) {
+  // 5. Optional ntfy.sh push notification (disabled by default when NTFY_TOPIC is empty)
+  if (newAlertsForPush.length && CONFIG.NTFY_TOPIC) {
     const payload = newAlertsForPush
       .map((a) => `${a.en}\n---\n${a.fr}`)
       .join('\n\n');
@@ -440,9 +501,10 @@ function processEmailBody_(ss, rawText, dateStr) {
   return summary;
 }
 
-function splitByTours_(text) {
+function splitByTours_(text, tours) {
+  const tourList = Array.isArray(tours) && tours.length ? tours : CONFIG.DEFAULT_TOURS;
   const matches = [];
-  CONFIG.TOURS.forEach((tour) => {
+  tourList.forEach((tour) => {
     const regex = new RegExp('Tourn[ée]e\\s*:\\s*' + escapeRegex_(tour), 'i');
     const m = regex.exec(text);
     if (m) {
@@ -454,7 +516,7 @@ function splitByTours_(text) {
   });
 
   if (!matches.length) {
-    return [{ tour: CONFIG.TOURS[0], content: text }];
+    return [{ tour: tourList[0], content: text }];
   }
 
   matches.sort((a, b) => a.idx - b.idx);
@@ -666,12 +728,12 @@ function escapeRegex_(str) {
 }
 
 function sendNtfyAlert_(title, message, priority) {
-  if (!CONFIG.NTFY_TOPIC || CONFIG.NTFY_TOPIC.indexOf('REPLACE_WITH') === 0) {
-    Logger.log('ntfy.sh topic not configured; skipping push notification.');
+  const topic = String(CONFIG.NTFY_TOPIC || '').trim();
+  if (!topic || topic.indexOf('REPLACE_WITH') === 0) {
     return;
   }
 
-  UrlFetchApp.fetch('https://ntfy.sh/' + encodeURIComponent(CONFIG.NTFY_TOPIC), {
+  UrlFetchApp.fetch('https://ntfy.sh/' + encodeURIComponent(topic), {
     method: 'post',
     contentType: 'text/plain; charset=utf-8',
     payload: message,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tournee-boucle-v6';
+const CACHE_NAME = 'tournee-boucle-v7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -32,6 +32,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
+  // Never intercept Google Apps Script API calls; the app handles offline data via localStorage
   if (
     url.hostname.includes('script.google.com') ||
     url.hostname.includes('script.googleusercontent.com')
@@ -39,6 +40,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Same-origin app shell: cache-first with background refresh
   if (url.origin === self.location.origin) {
     event.respondWith(
       (async () => {

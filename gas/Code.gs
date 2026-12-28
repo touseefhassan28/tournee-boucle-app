@@ -3,13 +3,17 @@
  * --------------------------------------------------
  * 1. Web App API (doGet / doPost) for the offline-first Android PWA
  * 2. Daily 6:00 PM Gmail parser (parseDailyEmail) reading tour & sender settings from Config tab
- *    - Parses Messages libres, NOUVEL ABONNEMENT, Stops/Suspensions, A RELIVRER
- *    - Parses LE MONDE entries & BESANCON MAIRIE LISTE daily count from Distribution sur liste
  * 3. One-click Master Sheet initializer (setupMasterSheet)
+ *
+ * Deployment:
+ *   Deploy -> New deployment -> Web app
+ *   Execute as: Me
+ *   Who has access: Anyone
  */
 
 const CONFIG = {
   TIMEZONE: 'Europe/Paris',
+  // Optional push notifications via ntfy.sh (disabled by default; leave blank for in-app messages only)
   NTFY_TOPIC: '',
   DEFAULT_SENDER_EMAIL: 'noreply@estrepublicain.fr',
   DEFAULT_TOURS: [
@@ -48,10 +52,18 @@ const HEADERS = {
   ],
   Messages_Log: ['date', 'tour', 'message_en', 'message_fr', 'pinned', 'type'],
   Daily_Logs: ['date', 'day', 'type', 'client_name', 'address', 'reason', 'note'],
-  Mag_Status: ['week_start', 'batch', 'status', 'delivered_date'],
+  Mag_Status: ['week_start', 'batch', 'status', 'delivered_date', 'assigned_day'],
   Config: ['key', 'value', 'description'],
 };
 
+/* ============================================================================
+ * 1. ONE-CLICK SETUP HELPERS
+ * ========================================================================== */
+
+/**
+ * Run once from the Apps Script editor to create all 4 Master Sheet tabs
+ * with clean headers (no merged cells) and seed the current week's Mag_Status.
+ */
 function setupMasterSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -70,7 +82,7 @@ function setupMasterSheet() {
       headerRange.setFontWeight('bold');
       headerRange.setBackground('#e8eaed');
       sheet.setFrozenRows(1);
-    } else if (tabName === CONFIG.SHEETS.CLIENTS) {
+    } else if (tabName === CONFIG.SHEETS.CLIENTS || tabName === CONFIG.SHEETS.MAG_STATUS) {
       const existingHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((v) => String(v).trim());
       cols.forEach((colName) => {
         if (existingHeaders.indexOf(colName) === -1) {
@@ -95,13 +107,23 @@ function ensureDefaultConfig_(ss) {
 
   const existing = readRecords_(sheet);
   const defaults = [
-    ['tour_names', CONFIG.DEFAULT_TOURS.join(', '), 'Comma-separated tour names to parse from Message coiffe emails'],
-    ['sender_email', CONFIG.DEFAULT_SENDER_EMAIL, 'Sender email address for daily Message coiffe emails'],
+    [
+      'tour_names',
+      CONFIG.DEFAULT_TOURS.join(', '),
+      'Comma-separated tour names to parse from Message coiffe emails',
+    ],
+    [
+      'sender_email',
+      CONFIG.DEFAULT_SENDER_EMAIL,
+      'Sender email address for daily Message coiffe emails',
+    ],
   ];
 
   defaults.forEach(([key, value, description]) => {
     const found = existing.some((r) => String(r.key || '').trim() === key);
-    if (!found) sheet.appendRow([key, value, description]);
+    if (!found) {
+      sheet.appendRow([key, value, description]);
+    }
   });
 }
 
@@ -117,7 +139,10 @@ function readAppConfig_(ss) {
 
   const rawTours = map.tour_names || '';
   const tours = rawTours
-    ? rawTours.split(',').map((t) => t.trim()).filter(Boolean)
+    ? rawTours
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
     : CONFIG.DEFAULT_TOURS.slice();
 
   const senderEmail = map.sender_email || CONFIG.DEFAULT_SENDER_EMAIL;
@@ -144,10 +169,16 @@ function upsertConfigValue_(ss, key, value, description) {
   sheet.appendRow([key, value, description || '']);
 }
 
+/**
+ * Run once to create the daily 6:00 PM - 7:00 PM (Europe/Paris) trigger
+ * for parseDailyEmail(). Removes existing duplicates first.
+ */
 function installDailyTrigger() {
   const triggers = ScriptApp.getProjectTriggers();
   triggers.forEach((t) => {
-    if (t.getHandlerFunction() === 'parseDailyEmail') ScriptApp.deleteTrigger(t);
+    if (t.getHandlerFunction() === 'parseDailyEmail') {
+      ScriptApp.deleteTrigger(t);
+    }
   });
 
   ScriptApp.newTrigger('parseDailyEmail')
@@ -159,6 +190,10 @@ function installDailyTrigger() {
 
   Logger.log('Daily 18:00 Europe/Paris trigger installed for parseDailyEmail.');
 }
+
+/* ============================================================================
+ * 2. WEB APP ENDPOINTS (doGet / doPost)
+ * ========================================================================== */
 
 function doGet(e) {
   try {
@@ -221,8 +256,9 @@ function doGet(e) {
           batch: String(r.batch || '').trim(),
           status: String(r.status || 'Pending').trim(),
           delivered_date: formatDateValue_(r.delivered_date),
+          assigned_day: String(r.assigned_day || '').trim(),
         }))
-        .filter((r) => r.batch && (r.week_start >= currentWeekStart || r.status === 'Pending'));
+        .filter((r) => r.batch && (r.week_start >= currentWeekStart || r.status === 'Pending' || r.status === 'Postponed'));
 
       const appConfig = readAppConfig_(ss);
       return jsonResponse_({
@@ -252,15 +288,41 @@ function doPost(e) {
     const action = body.action;
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    if (action === 'saveOrder') return jsonResponse_(handleSaveOrder_(ss, body));
-    if (action === 'logMissed') return jsonResponse_(handleLogMissed_(ss, body));
-    if (action === 'completeTour') return jsonResponse_(handleCompleteTour_(ss, body));
-    if (action === 'updateMagStatus') return jsonResponse_(handleUpdateMagStatus_(ss, body));
-    if (action === 'addClient') return jsonResponse_(handleAddClient_(ss, body));
-    if (action === 'updateClient') return jsonResponse_(handleUpdateClient_(ss, body));
-    if (action === 'stopClient') return jsonResponse_(handleStopClient_(ss, body));
-    if (action === 'undoStopClient') return jsonResponse_(handleUndoStopClient_(ss, body));
-    if (action === 'dismissAlert') return jsonResponse_(handleDismissMessagePin_(ss, body));
+    if (action === 'saveOrder') {
+      return jsonResponse_(handleSaveOrder_(ss, body));
+    }
+
+    if (action === 'logMissed') {
+      return jsonResponse_(handleLogMissed_(ss, body));
+    }
+
+    if (action === 'completeTour') {
+      return jsonResponse_(handleCompleteTour_(ss, body));
+    }
+
+    if (action === 'updateMagStatus') {
+      return jsonResponse_(handleUpdateMagStatus_(ss, body));
+    }
+
+    if (action === 'addClient') {
+      return jsonResponse_(handleAddClient_(ss, body));
+    }
+
+    if (action === 'updateClient') {
+      return jsonResponse_(handleUpdateClient_(ss, body));
+    }
+
+    if (action === 'stopClient') {
+      return jsonResponse_(handleStopClient_(ss, body));
+    }
+
+    if (action === 'undoStopClient') {
+      return jsonResponse_(handleUndoStopClient_(ss, body));
+    }
+
+    if (action === 'dismissAlert') {
+      return jsonResponse_(handleDismissMessagePin_(ss, body));
+    }
 
     return jsonResponse_({ ok: false, error: 'Unknown POST action: ' + action });
   } catch (err) {
@@ -282,7 +344,9 @@ function handleSaveOrder_(ss, body) {
       ? [{ id: body.id, order: body.order, status: body.status || 'Active' }]
       : [];
 
-  if (!updates.length) return { ok: false, error: 'No updates provided' };
+  if (!updates.length) {
+    return { ok: false, error: 'No updates provided' };
+  }
 
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return { ok: true, updated: 0 };
@@ -361,28 +425,39 @@ function handleUpdateMagStatus_(ss, body) {
   const sheet = ss.getSheetByName(CONFIG.SHEETS.MAG_STATUS);
   if (!sheet) throw new Error('Mag_Status sheet not found');
 
+  // Ensure assigned_day column exists on older sheets
+  const headerRow = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0].map((h) => String(h).trim());
+  if (headerRow.indexOf('assigned_day') === -1) {
+    const nextCol = sheet.getLastColumn() + 1;
+    const cell = sheet.getRange(1, nextCol);
+    cell.setValue('assigned_day');
+    cell.setFontWeight('bold');
+    cell.setBackground('#e8eaed');
+  }
+
   const weekStart = String(body.week_start || getMondayIso_(new Date())).trim();
   const batch = String(body.batch || '').trim();
   const status = String(body.status || 'Delivered').trim();
   const deliveredDate = status === 'Delivered' ? body.delivered_date || todayIso_() : '';
+  const assignedDay = status === 'Pending' ? String(body.assigned_day || '').trim() : '';
 
   if (!batch) throw new Error('Missing batch name');
 
   const lastRow = sheet.getLastRow();
   if (lastRow >= 2) {
-    const rows = sheet.getRange(2, 1, lastRow - 1, 4).getValues();
+    const rows = sheet.getRange(2, 1, lastRow - 1, Math.max(sheet.getLastColumn(), 5)).getValues();
     for (let i = 0; i < rows.length; i++) {
       const rWeek = formatDateValue_(rows[i][0]);
       const rBatch = String(rows[i][1] || '').trim();
       if (rWeek === weekStart && rBatch === batch) {
-        sheet.getRange(i + 2, 3, 1, 2).setValues([[status, deliveredDate]]);
-        return { ok: true, week_start: weekStart, batch, status, delivered_date: deliveredDate };
+        sheet.getRange(i + 2, 3, 1, 3).setValues([[status, deliveredDate, assignedDay]]);
+        return { ok: true, week_start: weekStart, batch, status, delivered_date: deliveredDate, assigned_day: assignedDay };
       }
     }
   }
 
-  sheet.appendRow([weekStart, batch, status, deliveredDate]);
-  return { ok: true, week_start: weekStart, batch, status, delivered_date: deliveredDate };
+  sheet.appendRow([weekStart, batch, status, deliveredDate, assignedDay]);
+  return { ok: true, week_start: weekStart, batch, status, delivered_date: deliveredDate, assigned_day: assignedDay };
 }
 
 function handleAddClient_(ss, body) {
@@ -548,6 +623,10 @@ function handleDismissMessagePin_(ss, body) {
   return { ok: true };
 }
 
+/* ============================================================================
+ * 3. DAILY 6:00 PM GMAIL PARSER & NTFY.SH ALERTS
+ * ========================================================================== */
+
 function parseDailyEmail() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const appConfig = readAppConfig_(ss);
@@ -570,6 +649,9 @@ function parseDailyEmail() {
   });
 }
 
+/**
+ * Helper for manual testing: paste any raw email text and run from Apps Script editor.
+ */
 function testParseEmailText(rawText) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const appConfig = readAppConfig_(ss);
@@ -602,6 +684,7 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
   tourSections.forEach(({ tour, content }) => {
     const sections = parseTourSections_(content);
 
+    // Track Distribution sur liste across tours
     if (sections.hasDistributionSection) {
       hasDistributionSection = true;
       if (sections.mondeEntries.length) {
@@ -613,6 +696,7 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
       }
     }
 
+    // 1. Messages libres (deduplicated across lines & tours)
     sections.messagesLibres.forEach((frLine) => {
       const key = normalizeKey_(frLine);
       if (!key || seenFreeMessages[key]) return;
@@ -633,10 +717,14 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
       summary.messagesLibres++;
     });
 
+    // 2. Stops: "Fin de l'abonnement NE PLUS SERVIR" & "Début de suspension NE PLUS SERVIR"
     sections.stops.forEach((stop) => {
-      if (markClientStopped_(ss, stop)) summary.stops++;
+      if (markClientStopped_(ss, stop)) {
+        summary.stops++;
+      }
     });
 
+    // 3. Reactivations: "A RELIVRER fin de la suspension / fin de l'adresse temporaire"
     sections.reactivations.forEach((sub) => {
       if (reactivateClient_(ss, sub)) {
         summary.reactivated++;
@@ -646,11 +734,15 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
       }
     });
 
+    // 4. New subscriptions: "NOUVEL ABONNEMENT"
     sections.newSubs.forEach((sub) => {
-      if (appendNewClient_(ss, sub)) summary.newSubs++;
+      if (appendNewClient_(ss, sub)) {
+        summary.newSubs++;
+      }
     });
   });
 
+  // 5. Daily LE MONDE sync from Distribution sur liste (with safety guard)
   if (hasDistributionSection) {
     const mondeRes = syncLeMondeFromDistribution_(ss, allMondeEntries);
     summary.mondeUpdated = mondeRes.updated;
@@ -658,13 +750,14 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
     summary.mondeAdded = mondeRes.added;
   }
 
+  // 6. Daily BESANCON MAIRIE LISTE count (baseline: 18)
   if (hasMairieDistribution) {
     summary.mairieCount = mairieCount;
     upsertConfigValue_(
       ss,
       'mairie_count',
       mairieCount,
-      "Latest daily BESANCON MAIRIE LISTE L'Est Républicain count (baseline: 18)"
+      'Latest daily BESANCON MAIRIE LISTE L\'Est Républicain count (baseline: 18)'
     );
     if (mairieCount !== 18) {
       const msgSheet = ss.getSheetByName(CONFIG.SHEETS.MESSAGES);
@@ -681,6 +774,7 @@ function processEmailBody_(ss, rawText, dateStr, configuredTours) {
     }
   }
 
+  // 7. Optional ntfy.sh push notification (disabled by default when NTFY_TOPIC is empty)
   if (newAlertsForPush.length && CONFIG.NTFY_TOPIC) {
     const payload = newAlertsForPush
       .map((a) => `${a.en}\n---\n${a.fr}`)
@@ -717,6 +811,16 @@ function splitByTours_(text, tours) {
   });
 }
 
+/**
+ * Parses a single tour block into structured sections based on the exact
+ * L'Est Républicain "Message coiffe" headings:
+ *  - Messages libres
+ *  - Messages du jour NOUVEL ABONNEMENT
+ *  - Messages du jour Début de suspension NE PLUS SERVIR ...
+ *  - Messages du jour Fin de l'abonnement NE PLUS SERVIR
+ *  - Messages du jour A RELIVRER ...
+ *  - Messages du jour Distribution sur liste (IGNORED)
+ */
 function parseTourSections_(tourContent) {
   const out = {
     messagesLibres: [],
@@ -729,7 +833,7 @@ function parseTourSections_(tourContent) {
   };
 
   const lines = String(tourContent || '').split('\n');
-  let mode = null;
+  let mode = null; // 'libres' | 'new' | 'stop' | 'reactivate' | 'distribution' | 'ignore'
   let buffer = [];
 
   function flushBuffer() {
@@ -786,6 +890,12 @@ function parseTourSections_(tourContent) {
   return out;
 }
 
+/**
+ * Parses 2-line entries inside "Messages du jour Distribution sur liste":
+ *   Line 1: M BIDET ROLAND 31 RUE DE LA PREFECTURE 25000 BESANCON
+ *   Line 2: LE MONDE / LE MONDE 1 EX MMJVSD (0717658)
+ * Also counts L'EST REPUBLICAIN entries (used for BESANCON MAIRIE LISTE).
+ */
 function parseDistributionSurListe_(lines) {
   const mondeEntries = [];
   let mairieErCount = 0;
@@ -794,12 +904,14 @@ function parseDistributionSurListe_(lines) {
   for (let i = 0; i < cleanLines.length; i++) {
     const line = cleanLines[i];
 
+    // Count L'EST REPUBLICAIN entries (sum of <QTY> EX, default 1)
     if (/^L['’]EST REPUBLICAIN\b/i.test(line)) {
       const qtyMatch = line.match(/(\d+)\s+EX\b/i);
       mairieErCount += qtyMatch ? Number(qtyMatch[1]) || 1 : 1;
       continue;
     }
 
+    // Parse LE MONDE 2-line entries
     if (/^LE MONDE\b/i.test(line)) {
       const prevLine = i > 0 ? cleanLines[i - 1] : '';
       const qtyMatch = line.match(/(\d+)\s+EX\b/i);
@@ -831,14 +943,20 @@ function parseInlineSubscriberLine_(line) {
     /^(.+?)\s+(\d+(?:\s+[A-Z])?)\s+((?:GRANDE\s+RUE|RUE|PLACE|AVENUE|AV\.?|BOULEVARD|BD\.?|IMPASSE|SQUARE|QUAI|COURS|CHEMIN|PASSAGE|FAUBOURG)\b.*)$/i
   );
   if (m) {
-    return { name: m[1].trim(), number: m[2].trim(), street: m[3].trim() };
+    return {
+      name: m[1].trim(),
+      number: m[2].trim(),
+      street: m[3].trim(),
+    };
   }
   return { name: withoutCity, number: '', street: '' };
 }
 
 function syncLeMondeFromDistribution_(ss, mondeEntries) {
   const sheet = ss.getSheetByName(CONFIG.SHEETS.CLIENTS);
-  if (!sheet || sheet.getLastRow() < 2) return { updated: 0, cleared: 0, added: 0 };
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { updated: 0, cleared: 0, added: 0 };
+  }
 
   const lastCol = sheet.getLastColumn();
   const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h).trim());
@@ -853,7 +971,7 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
   if (mondeIdx === -1) return { updated: 0, cleared: 0, added: 0 };
 
   const data = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastCol).getValues();
-  const matchedRows = {};
+  const matchedRows = {}; // rowNum -> qty
   const matchedDays = {};
   const unmatched = [];
 
@@ -862,6 +980,7 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
     const entryAddrKey = normalizeKey_(entry.number + ' ' + entry.street);
     let foundRow = -1;
 
+    // Pass 1: exact subscriber ID match
     if (entry.id) {
       for (let i = 0; i < data.length; i++) {
         if (String(data[i][idIdx] || '').trim() === entry.id) {
@@ -871,6 +990,7 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
       }
     }
 
+    // Pass 2: normalized address + name token match
     if (foundRow === -1 && entryAddrKey) {
       const nameTokens = entryNameKey.split(' ').filter((tok) => tok.length >= 4);
       for (let i = 0; i < data.length; i++) {
@@ -900,6 +1020,7 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
   let updated = 0;
   let cleared = 0;
 
+  // Update monde_qty ONLY (never touch er_qty, magazines, status, or row tint)
   for (let i = 0; i < data.length; i++) {
     const rowNum = i + 2;
     const currentMonde = Number(data[i][mondeIdx]) || 0;
@@ -923,6 +1044,7 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
     }
   }
 
+  // Append any brand-new LE MONDE subscriber with status = New
   let added = 0;
   unmatched.forEach((entry) => {
     const rowObj = {
@@ -950,6 +1072,16 @@ function syncLeMondeFromDistribution_(ss, mondeEntries) {
   return { updated, cleared, added };
 }
 
+/**
+ * Parses one or more subscriber blocks inside a Messages du jour section.
+ * Real format:
+ *   VILLE DE BESANCON
+ *   DIR PATRIMOINE HISTORIQUE
+ *   2 PLACE GRANVELLE
+ *   25000 BESANCON
+ *   L'EST REPUBLICAIN / BESANCON (25A)
+ *   nombre d'exemplaire 1 Jours de livraison : LMMJVSD (0951612)
+ */
 function parseSubscriberBlocks_(lines) {
   const records = [];
   let current = [];
@@ -971,7 +1103,10 @@ function parseSubscriberBlocks_(lines) {
       const pubLine = bodyLines.length ? bodyLines[bodyLines.length - 1] : '';
       const beforePub = bodyLines.slice(0, -1);
 
+      // Remove postal code / city line (e.g. "25000 BESANCON")
       const withoutCity = beforePub.filter((l) => !/^\d{5}\s+BESANCON/i.test(l));
+
+      // Address is the last remaining line (e.g. "2 PLACE GRANVELLE", "10 RUE FRERES MERCIER")
       const addrLine = withoutCity.length ? withoutCity[withoutCity.length - 1] : '';
       const nameLines = withoutCity.slice(0, -1);
 
@@ -1058,6 +1193,7 @@ function appendNewClient_(ss, sub) {
   const sheet = ss.getSheetByName(CONFIG.SHEETS.CLIENTS);
   if (!sheet) return false;
 
+  // Avoid duplicate active/new subscriber IDs
   const existing = readRecords_(sheet);
   if (
     sub.id &&
@@ -1066,26 +1202,23 @@ function appendNewClient_(ss, sub) {
     return false;
   }
 
-  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((h) => String(h).trim());
-  const rowObj = {
-    id: sub.id,
-    order: 0,
-    street: sub.street,
-    number: sub.number,
-    name: sub.name,
-    er_qty: sub.er_qty,
-    er_edition: '',
-    monde_qty: sub.monde_qty,
-    magazines: '',
-    mag_day: '',
-    days: sub.days,
-    monde_days: sub.monde_qty > 0 ? sub.days : '',
-    door_code: '',
-    note: sub.note,
-    status: 'New',
-    email_alert: '',
-  };
-  sheet.appendRow(headers.map((h) => (rowObj[h] !== undefined ? rowObj[h] : '')));
+  sheet.appendRow([
+    sub.id,
+    0, // order = 0 until dragged into position
+    sub.street,
+    sub.number,
+    sub.name,
+    sub.er_qty,
+    '',
+    sub.monde_qty,
+    '',
+    '',
+    sub.days,
+    '',
+    sub.note,
+    'New',
+    '',
+  ]);
   return true;
 }
 
@@ -1095,7 +1228,9 @@ function escapeRegex_(str) {
 
 function sendNtfyAlert_(title, message, priority) {
   const topic = String(CONFIG.NTFY_TOPIC || '').trim();
-  if (!topic || topic.indexOf('REPLACE_WITH') === 0) return;
+  if (!topic || topic.indexOf('REPLACE_WITH') === 0) {
+    return;
+  }
 
   UrlFetchApp.fetch('https://ntfy.sh/' + encodeURIComponent(topic), {
     method: 'post',
@@ -1110,6 +1245,10 @@ function sendNtfyAlert_(title, message, priority) {
   });
 }
 
+/* ============================================================================
+ * 4. INTERNAL UTILITIES
+ * ========================================================================== */
+
 function ensureCurrentWeekMagStatus_(ss) {
   const sheet = ss.getSheetByName(CONFIG.SHEETS.MAG_STATUS);
   if (!sheet) return;
@@ -1122,7 +1261,9 @@ function ensureCurrentWeekMagStatus_(ss) {
     const exists = records.some(
       (r) => formatDateValue_(r.week_start) === weekStart && String(r.batch || '').trim() === batch
     );
-    if (!exists) sheet.appendRow([weekStart, batch, 'Pending', '']);
+    if (!exists) {
+      sheet.appendRow([weekStart, batch, 'Pending', '', '']);
+    }
   });
 }
 
@@ -1162,13 +1303,13 @@ function todayIso_() {
 
 function todayShortDay_() {
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const dayNum = Number(Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'u'));
+  const dayNum = Number(Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'u')); // 1=Mon..7=Sun
   return days[dayNum % 7];
 }
 
 function getMondayIso_(date) {
   const d = new Date(date.getTime());
-  const day = d.getDay();
+  const day = d.getDay(); // 0=Sun..6=Sat
   const diff = day === 0 ? -6 : 1 - day;
   d.setDate(d.getDate() + diff);
   return Utilities.formatDate(d, CONFIG.TIMEZONE, 'yyyy-MM-dd');
@@ -1176,7 +1317,9 @@ function getMondayIso_(date) {
 
 function formatDateValue_(val) {
   if (!val) return '';
-  if (val instanceof Date) return Utilities.formatDate(val, CONFIG.TIMEZONE, 'yyyy-MM-dd');
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, CONFIG.TIMEZONE, 'yyyy-MM-dd');
+  }
   return String(val).trim();
 }
 

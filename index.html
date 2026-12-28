@@ -1,0 +1,2437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#18191A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Tournée Boucle</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <style>
+    :root {
+      --bg: #18191A;
+      --surface: #242526;
+      --surface-elevated: #2C2D2F;
+      --border: #3A3B3C;
+      --mag-bg: #2E2633;
+      --mag-accent: #B48EAD;
+      --text: #E4E6EB;
+      --text-muted: #B0B3B8;
+      --text-dim: #8A8D91;
+      --danger: #D9534F;
+      --danger-soft: rgba(217, 83, 79, 0.16);
+      --success: #42B72A;
+      --success-soft: rgba(66, 183, 42, 0.16);
+      --accent: #4F8CFF;
+      --warn: #E5A93C;
+      --radius: 14px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overscroll-behavior-y: contain;
+      min-height: 100%;
+    }
+
+    body {
+      padding-top: var(--safe-top);
+      padding-bottom: calc(92px + var(--safe-bottom));
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    /* Top Sticky Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(24, 25, 26, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px 10px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sync-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+    .sync-dot.offline { background: var(--warn); }
+    .sync-dot.demo { background: var(--accent); }
+    .sync-dot.syncing { animation: pulse 1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      width: 38px;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn.active {
+      border-color: var(--accent);
+      background: rgba(79, 140, 255, 0.16);
+      color: #B7D1FF;
+    }
+
+    .badge-count {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 99px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Morning Bag Count Strip */
+    .bag-count {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .bag-chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 99px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    /* Day Selector + Search */
+    .controls-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .controls-row::-webkit-scrollbar { display: none; }
+
+    .day-pill {
+      flex: 0 0 auto;
+      padding: 6px 11px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .day-pill.active {
+      background: var(--text);
+      color: #18191A;
+      border-color: var(--text);
+    }
+
+    .search-wrap {
+      margin-top: 8px;
+      position: relative;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 34px 9px 12px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 18px;
+      cursor: pointer;
+      display: none;
+    }
+    .search-clear.visible { display: block; }
+
+    /* Main Container */
+    main {
+      padding: 12px 12px 24px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .demo-banner {
+      background: rgba(79, 140, 255, 0.12);
+      border: 1px solid rgba(79, 140, 255, 0.35);
+      color: #CFE0FF;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .banner-btn {
+      background: rgba(79, 140, 255, 0.25);
+      border: 1px solid rgba(79, 140, 255, 0.5);
+      color: #fff;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Pinned Alert Card */
+    .alert-card {
+      background: linear-gradient(135deg, rgba(229, 169, 60, 0.16), rgba(229, 169, 60, 0.06));
+      border: 1px solid rgba(229, 169, 60, 0.4);
+      border-radius: var(--radius);
+      padding: 11px 13px;
+      margin-bottom: 12px;
+    }
+    .alert-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #F7CA74;
+    }
+    .alert-body {
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .alert-fr {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(229, 169, 60, 0.28);
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* Google Wallet-Style Magazine Stack */
+    .wallet-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .wallet-card {
+      position: relative;
+      background: linear-gradient(135deg, #3A2A47 0%, #2B2235 100%);
+      border: 1px solid rgba(180, 142, 173, 0.5);
+      border-radius: 16px;
+      padding: 14px 15px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    .wallet-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      background: var(--mag-accent);
+    }
+
+    .wallet-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .wallet-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #F2E6F5;
+    }
+    .wallet-status {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: rgba(229, 169, 60, 0.2);
+      color: #FAD284;
+      border: 1px solid rgba(229, 169, 60, 0.4);
+    }
+    .wallet-sub {
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: #CDBBD4;
+    }
+    .wallet-actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+    }
+    .wallet-btn {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid rgba(180, 142, 173, 0.45);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .wallet-btn.primary {
+      background: #B48EAD;
+      color: #18191A;
+      border-color: #B48EAD;
+    }
+    .wallet-btn:active { transform: scale(0.98); }
+
+    .batch-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--mag-bg);
+      border: 1px solid var(--mag-accent);
+      border-radius: 12px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #F2E6F5;
+    }
+
+    /* Section Headings */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 14px 2px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+    }
+
+    /* Pinned New Clients Area */
+    .new-clients-zone {
+      background: rgba(66, 183, 42, 0.08);
+      border: 1px dashed rgba(66, 183, 42, 0.45);
+      border-radius: var(--radius);
+      padding: 10px;
+      margin-bottom: 14px;
+    }
+    .new-zone-hint {
+      font-size: 12px;
+      color: #A9E69B;
+      margin-bottom: 8px;
+    }
+
+    /* Client Cards + Swipe Container */
+    .cards-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .swipe-wrapper {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
+    .swipe-bg {
+      position: absolute;
+      inset: 0;
+      background: var(--danger);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.3px;
+    }
+
+    .client-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .client-card.is-mag {
+      background: var(--mag-bg);
+      border-color: rgba(180, 142, 173, 0.35);
+      border-left: 4px solid var(--mag-accent);
+    }
+
+    .client-card.is-missed {
+      opacity: 0.65;
+      border-color: rgba(217, 83, 79, 0.6);
+    }
+
+    .client-card.expanded {
+      transform: scale(1.01);
+      border-color: #5A5C60;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      z-index: 2;
+    }
+
+    .client-card.dragging {
+      opacity: 0.92;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
+      border-color: var(--accent);
+      z-index: 50;
+    }
+
+    .drop-indicator {
+      height: 4px;
+      border-radius: 4px;
+      background: var(--accent);
+      margin: 2px 6px;
+      box-shadow: 0 0 8px rgba(79, 140, 255, 0.7);
+    }
+
+    .card-row-1 {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-address {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #FFFFFF;
+      letter-spacing: -0.15px;
+    }
+
+    .card-right-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .new-badge {
+      background: var(--success);
+      color: #0E1F0A;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 99px;
+      letter-spacing: 0.4px;
+    }
+
+    .missed-badge {
+      background: var(--danger-soft);
+      border: 1px solid rgba(217, 83, 79, 0.55);
+      color: #FFB4B2;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+    }
+
+    .drag-handle {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .card-name {
+      margin-top: 2px;
+      font-size: 14px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Publication Capsule Pills */
+    .pills-row {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pub-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1px;
+    }
+
+    /* Exact OLED Capsule Palette */
+    .pub-er       { background: #8F2D33; color: #FFDADA; }
+    .pub-ici      { background: #9A3F2B; color: #FFE3DA; }
+    .pub-monde    { background: #1F6F78; color: #CCF4F7; }
+    .pub-pm       { background: #8C3B5E; color: #FFD6E8; }
+    .pub-elle     { background: #9C4D46; color: #FFE0DD; }
+    .pub-tv7      { background: #5E4B8B; color: #E4DCFF; }
+    .pub-tele     { background: #3F5A9E; color: #D9E4FF; }
+    .pub-maxi     { background: #8C6226; color: #FFEBCC; }
+    .pub-point    { background: #6D702D; color: #F3F5C9; }
+    .pub-marianne { background: #3D6078; color: #D6EDFF; }
+    .pub-art      { background: #7A4B6A; color: #F5DDF0; }
+    .pub-other    { background: #46484C; color: #E4E6EB; }
+
+    /* Expanded Details */
+    .card-details {
+      margin-top: 11px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13.5px;
+    }
+
+    .detail-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .door-code-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #18191A;
+      border: 1px solid #4E5054;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #FFF;
+    }
+
+    .days-strip {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .day-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #18191A;
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .day-dot.on {
+      background: rgba(79, 140, 255, 0.22);
+      border-color: rgba(79, 140, 255, 0.6);
+      color: #D6E6FF;
+    }
+
+    .detail-note {
+      color: var(--text);
+      line-height: 1.4;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+
+    .detail-alert {
+      background: rgba(217, 83, 79, 0.16);
+      border: 1px solid rgba(217, 83, 79, 0.45);
+      color: #FFC9C7;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .detail-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .small-btn {
+      padding: 7px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .small-btn.danger {
+      border-color: rgba(217, 83, 79, 0.55);
+      background: var(--danger-soft);
+      color: #FFB4B2;
+    }
+
+    /* Bottom Finish Tour Bar */
+    .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      padding: 10px 14px calc(10px + var(--safe-bottom));
+      background: linear-gradient(to top, #18191A 75%, rgba(24, 25, 26, 0));
+    }
+
+    .finish-btn {
+      width: 100%;
+      max-width: 656px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      border: none;
+      background: #2E7D32;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+    .finish-btn:active { transform: scale(0.99); }
+
+    /* Bottom Sheet / Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.68);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 600px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: #242526;
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 16px 16px calc(18px + var(--safe-bottom));
+      animation: slideUp 0.18s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 99px;
+      background: #4E5054;
+      margin: 0 auto 12px;
+    }
+
+    .sheet-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    .sheet-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0 0 14px;
+    }
+
+    .reason-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .reason-btn {
+      padding: 12px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #18191A;
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .reason-btn.selected {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: #FFD1CF;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 10px 0 6px;
+    }
+
+    .text-input, .text-area, .select-input {
+      width: 100%;
+      background: #18191A;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+    }
+    .text-input:focus, .text-area:focus { border-color: var(--accent); }
+
+    .sheet-footer {
+      margin-top: 14px;
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    .btn.success {
+      background: #2E7D32;
+      border-color: #2E7D32;
+      color: #fff;
+    }
+
+    .lang-toggle {
+      display: flex;
+      gap: 8px;
+    }
+    .lang-opt {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #18191A;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lang-opt.active {
+      background: rgba(79, 140, 255, 0.2);
+      border-color: var(--accent);
+      color: #D6E6FF;
+    }
+
+    .msg-item {
+      background: #18191A;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+    }
+    .msg-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(80px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: #323437;
+      border: 1px solid #4E5054;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 80;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Drag ghost */
+    .drag-ghost {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      z-index: 90;
+      pointer-events: none;
+      opacity: 0.94;
+      transform: scale(1.02);
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Header -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <span id="syncDot" class="sync-dot" title="Sync status"></span>
+        <span class="brand-title">Tournée Boucle</span>
+      </div>
+      <div class="header-actions">
+        <button id="reorderToggleBtn" class="icon-btn" title="Reorder route" aria-label="Reorder route">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+          </svg>
+        </button>
+        <button id="alertsBtn" class="icon-btn" title="Messages" aria-label="Messages">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="alertsBadge" class="badge-count" style="display:none;">0</span>
+        </button>
+        <button id="syncBtn" class="icon-btn" title="Sync now" aria-label="Sync now">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <polyline points="1 20 1 14 7 14"/>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+          </svg>
+          <span id="queueBadge" class="badge-count" style="display:none;background:#E5A93C;color:#18191A;">0</span>
+        </button>
+        <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="bagCount" class="bag-count"></div>
+    <div id="daySelector" class="controls-row"></div>
+    <div class="search-wrap">
+      <input id="searchInput" class="search-input" type="search" autocomplete="off" placeholder="Search street, name, magazine..." />
+      <button id="searchClear" class="search-clear" aria-label="Clear search">&times;</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="demoBanner" class="demo-banner" style="display:none;">
+      <span id="demoBannerText"></span>
+      <button id="openSettingsFromBanner" class="banner-btn"></button>
+    </div>
+
+    <div id="pinnedAlertContainer"></div>
+    <div id="walletContainer" class="wallet-stack"></div>
+    <div id="batchFilterContainer"></div>
+    <div id="newClientsContainer"></div>
+
+    <div class="section-head">
+      <span id="routeSectionTitle">Route Stops</span>
+      <span id="routeCountLabel">0 stops</span>
+    </div>
+    <div id="routeList" class="cards-list"></div>
+  </main>
+
+  <div class="bottom-bar">
+    <button id="finishTourBtn" class="finish-btn"></button>
+  </div>
+
+  <!-- Missed Delivery Bottom Sheet -->
+  <div id="missedModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 id="missedTitle" class="sheet-title"></h2>
+      <p id="missedClientInfo" class="sheet-sub"></p>
+      <div id="reasonGrid" class="reason-grid"></div>
+      <label class="field-label" for="missedNoteInput" id="missedNoteLabel"></label>
+      <input id="missedNoteInput" class="text-input" type="text" placeholder="" />
+      <div class="sheet-footer">
+        <button id="missedCancelBtn" class="btn"></button>
+        <button id="missedConfirmBtn" class="btn danger"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Finish Tour Modal -->
+  <div id="finishModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 id="finishTitle" class="sheet-title"></h2>
+      <p id="finishSummaryText" class="sheet-sub"></p>
+      <div id="finishMissedList"></div>
+      <label class="field-label" for="finishNoteInput" id="finishNoteLabel"></label>
+      <input id="finishNoteInput" class="text-input" type="text" />
+      <div class="sheet-footer">
+        <button id="finishCancelBtn" class="btn"></button>
+        <button id="finishConfirmBtn" class="btn success"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Messages Log Modal -->
+  <div id="messagesModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 id="messagesTitle" class="sheet-title"></h2>
+      <p id="messagesSub" class="sheet-sub"></p>
+      <div id="messagesList"></div>
+      <div class="sheet-footer">
+        <button id="messagesCloseBtn" class="btn primary"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Place New Client Modal (tap fallback for drag-and-drop) -->
+  <div id="placeModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 id="placeTitle" class="sheet-title"></h2>
+      <p id="placeClientInfo" class="sheet-sub"></p>
+      <label class="field-label" for="placeSelect" id="placeSelectLabel"></label>
+      <select id="placeSelect" class="select-input"></select>
+      <div class="sheet-footer">
+        <button id="placeCancelBtn" class="btn"></button>
+        <button id="placeConfirmBtn" class="btn primary"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 id="settingsTitle" class="sheet-title"></h2>
+      <p id="settingsSub" class="sheet-sub"></p>
+
+      <label class="field-label" id="langLabel"></label>
+      <div class="lang-toggle">
+        <button id="langEnBtn" class="lang-opt" data-lang="en">English</button>
+        <button id="langFrBtn" class="lang-opt" data-lang="fr">Français</button>
+      </div>
+
+      <label class="field-label" for="apiUrlInput" id="apiUrlLabel"></label>
+      <input id="apiUrlInput" class="text-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+
+      <div id="queueStatusBox" style="margin-top:12px;font-size:12.5px;color:var(--text-muted);"></div>
+
+      <div class="sheet-footer">
+        <button id="settingsCloseBtn" class="btn"></button>
+        <button id="settingsSaveBtn" class="btn primary"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ======================================================================
+       * DICTIONARY (EN default + FR toggle)
+       * ==================================================================== */
+      const I18N = {
+        en: {
+          daysShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          searchPlaceholder: 'Search street, name, magazine...',
+          demoBanner: 'Demo mode — connect your Google Apps Script URL in Settings.',
+          connect: 'Connect',
+          pinnedAlert: 'Pinned Alert',
+          showFrench: 'FR',
+          pending: 'Pending',
+          viewClients: 'View Clients',
+          markDelivered: 'Mark Batch Delivered',
+          batchClients: (n) => `${n} magazine stops in route order`,
+          exitBatch: 'Show Full Route',
+          newClientsTitle: 'New Clients — Drag Into Route',
+          newClientsHint: 'Drag the handle into your route below, or tap Place.',
+          placeBtn: 'Place',
+          routeStops: 'Route Stops',
+          stopsCount: (n) => `${n} stops`,
+          doorCode: 'Code',
+          markMissed: 'Mark Missed',
+          swipeMissed: 'Missed',
+          finishTour: 'Finish Tour',
+          missedTitle: 'Log Missed Delivery',
+          reasons: [
+            "Door didn't open",
+            'Paper not received',
+            'Qty less',
+            'Other',
+          ],
+          noteOptional: 'Optional note',
+          notePlaceholder: 'e.g. Code 1315 failed',
+          cancel: 'Cancel',
+          saveMissed: 'Log Missed',
+          finishTitle: 'Finish Tour Summary',
+          finishZero: '0 missed deliveries today. Ready to log Tour Complete?',
+          finishSome: (n) => `${n} missed delivery(ies) logged today:`,
+          finishNoteLabel: 'End-of-tour note (optional)',
+          confirmFinish: 'Log Tour Complete',
+          messagesTitle: 'Messages & Alerts',
+          messagesSub: 'Latest 30 translated alerts from Messages_Log',
+          close: 'Close',
+          noMessages: 'No messages yet.',
+          settingsTitle: 'Settings',
+          settingsSub: 'Configure your Google Apps Script backend & language',
+          language: 'Language',
+          apiUrlLabel: 'Google Apps Script Web App URL',
+          saveSync: 'Save & Sync',
+          placeTitle: 'Place New Client',
+          placeSelectLabel: 'Insert directly after stop:',
+          placeTop: 'At the very top of the route',
+          confirmPlace: 'Save Position',
+          noStops: 'No active stops for this day / filter.',
+          synced: 'Synced with Master Sheet',
+          savedOffline: 'Saved offline — will sync when online',
+          syncFailed: 'Offline or sync failed — using cached data',
+          batchMarked: (b) => `${b} marked delivered`,
+          tourLogged: 'Tour Complete logged!',
+          missedLogged: 'Missed delivery logged',
+          orderSaved: 'Route position saved',
+          reorderOn: 'Reorder mode ON — drag handles to move stops',
+          reorderOff: 'Reorder mode OFF',
+          queueInfo: (n) => (n > 0 ? `${n} offline action(s) waiting to sync.` : 'All changes synced.'),
+          erShort: 'ER',
+          mondeShort: 'Monde',
+        },
+        fr: {
+          daysShort: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+          searchPlaceholder: 'Chercher rue, nom, magazine...',
+          demoBanner: 'Mode démo — ajoutez votre URL Google Apps Script dans Paramètres.',
+          connect: 'Connecter',
+          pinnedAlert: 'Message épinglé',
+          showFrench: 'FR',
+          pending: 'En attente',
+          viewClients: 'Voir clients',
+          markDelivered: 'Marquer livré',
+          batchClients: (n) => `${n} arrêts magazines dans l'ordre`,
+          exitBatch: 'Voir toute la tournée',
+          newClientsTitle: 'Nouveaux abonnés — Glisser dans la tournée',
+          newClientsHint: 'Glissez la poignée dans votre tournée, ou touchez Placer.',
+          placeBtn: 'Placer',
+          routeStops: 'Arrêts de la tournée',
+          stopsCount: (n) => `${n} arrêts`,
+          doorCode: 'Code',
+          markMissed: 'Non distribué',
+          swipeMissed: 'Manqué',
+          finishTour: 'Terminer la tournée',
+          missedTitle: 'Signaler un arrêt manqué',
+          reasons: [
+            'Porte fermée',
+            'Journal non reçu',
+            'Quantité manquante',
+            'Autre',
+          ],
+          noteOptional: 'Note (optionnel)',
+          notePlaceholder: 'ex. Code 1315 ne fonctionne pas',
+          cancel: 'Annuler',
+          saveMissed: 'Enregistrer',
+          finishTitle: 'Résumé de fin de tournée',
+          finishZero: '0 arrêt manqué aujourd’hui. Enregistrer la fin de tournée ?',
+          finishSome: (n) => `${n} arrêt(s) manqué(s) aujourd’hui :`,
+          finishNoteLabel: 'Note de fin de tournée (optionnel)',
+          confirmFinish: 'Valider fin de tournée',
+          messagesTitle: 'Messages & Alertes',
+          messagesSub: '30 derniers messages de Messages_Log',
+          close: 'Fermer',
+          noMessages: 'Aucun message pour le moment.',
+          settingsTitle: 'Paramètres',
+          settingsSub: 'URL Google Apps Script et langue de l’application',
+          language: 'Langue',
+          apiUrlLabel: 'URL Web App Google Apps Script',
+          saveSync: 'Enregistrer & Sync',
+          placeTitle: 'Placer le nouvel abonné',
+          placeSelectLabel: 'Insérer juste après :',
+          placeTop: 'Tout en haut de la tournée',
+          confirmPlace: 'Enregistrer',
+          noStops: 'Aucun arrêt actif pour ce jour / filtre.',
+          synced: 'Synchronisé avec la feuille Master',
+          savedOffline: 'Enregistré hors ligne — sync dès reconnexion',
+          syncFailed: 'Hors ligne — données en cache affichées',
+          batchMarked: (b) => `${b} marqué livré`,
+          tourLogged: 'Fin de tournée enregistrée !',
+          missedLogged: 'Arrêt manqué enregistré',
+          orderSaved: 'Ordre de tournée enregistré',
+          reorderOn: 'Mode réorganisation ACTIVÉ',
+          reorderOff: 'Mode réorganisation DÉSACTIVÉ',
+          queueInfo: (n) => (n > 0 ? `${n} action(s) hors ligne en attente.` : 'Tout est synchronisé.'),
+          erShort: 'ER',
+          mondeShort: 'Monde',
+        },
+      };
+
+      /* ======================================================================
+       * STORAGE KEYS & DEMO DATA
+       * ==================================================================== */
+      const LS = {
+        API_URL: 'tb_api_url',
+        LANG: 'tb_lang',
+        CACHE: 'tb_cache_v1',
+        QUEUE: 'tb_offline_queue_v1',
+        MISSED_TODAY: 'tb_missed_today_v1',
+      };
+
+      const DEMO_DATA = {
+        clients: [
+          {
+            id: '0761826',
+            order: 0,
+            street: 'Rue des Granges',
+            number: '22',
+            name: 'Nouveau — Dupuis',
+            er_qty: 1,
+            er_edition: '',
+            monde_qty: 0,
+            magazines: '',
+            mag_day: '',
+            days: 'LMMJVSD',
+            door_code: '',
+            note: 'From email — drag between stops',
+            status: 'New',
+            email_alert: '',
+          },
+          {
+            id: 'c_001',
+            order: 10,
+            street: 'Grande Rue',
+            number: '104',
+            name: 'Marcot',
+            er_qty: 1,
+            er_edition: '',
+            monde_qty: 1,
+            magazines: 'TV7:1, Telecable:1',
+            mag_day: 'Mon',
+            days: 'LMMJVSD',
+            door_code: '1315',
+            note: 'Brasserie fenêtre',
+            status: 'Active',
+            email_alert: '',
+          },
+          {
+            id: 'c_002',
+            order: 20,
+            street: 'Place Granvelle',
+            number: '2',
+            name: 'France Bleu',
+            er_qty: 2,
+            er_edition: 'ici Besançon',
+            monde_qty: 1,
+            magazines: '',
+            mag_day: '',
+            days: 'LMMJV',
+            door_code: '4480B',
+            note: 'Accueil rez-de-chaussée',
+            status: 'Active',
+            email_alert: '',
+          },
+          {
+            id: 'c_003',
+            order: 30,
+            street: 'Rue Pasteur',
+            number: '15 B',
+            name: 'Boulangerie Laurent',
+            er_qty: 1,
+            er_edition: '',
+            monde_qty: 0,
+            magazines: 'Paris Match:1, Elle:1',
+            mag_day: 'Thu',
+            days: 'LMMJVSD',
+            door_code: '',
+            note: 'Boîte à gauche de la vitrine',
+            status: 'Active',
+            email_alert: 'Client reported wet paper on Monday — place inside slot.',
+          },
+          {
+            id: 'c_004',
+            order: 40,
+            street: 'Rue de la Préfecture',
+            number: '4 D',
+            name: 'Cabinet Moreau',
+            er_qty: 1,
+            er_edition: '',
+            monde_qty: 1,
+            magazines: 'Le Point:1, Marianne:1, Maxi:1',
+            mag_day: 'Thu',
+            days: 'LMMJV',
+            door_code: '9021*',
+            note: 'Cour intérieure, 1ère porte',
+            status: 'Active',
+            email_alert: '',
+          },
+        ],
+        messages: [
+          {
+            row: 2,
+            date: todayIso(),
+            tour: 'BESANCON CENTRE - BOUCLE',
+            message_en: 'Demo Alert: New VOM rates apply from 01/01/2027. Check magazine bundles before departure.',
+            message_fr: 'A COMPTER DU 01/01/2027, nouveaux tarifs VOM. Vérifiez les paquets magazines avant départ.',
+            pinned: true,
+            type: 'General',
+          },
+        ],
+        magStatus: [
+          { week_start: getMondayIso(), batch: 'Monday Magazines', status: 'Pending', delivered_date: '' },
+          { week_start: getMondayIso(), batch: 'Thursday Magazines', status: 'Pending', delivered_date: '' },
+        ],
+      };
+
+      /* ======================================================================
+       * APP STATE
+       * ==================================================================== */
+      const state = {
+        lang: localStorage.getItem(LS.LANG) || 'en',
+        apiUrl: localStorage.getItem(LS.API_URL) || '',
+        selectedDay: getTodayIndex(),
+        search: '',
+        expandedId: null,
+        activeBatchFilter: null,
+        reorderMode: false,
+        clients: [],
+        messages: [],
+        magStatus: [],
+        missedToday: loadMissedToday(),
+        queue: loadJson(LS.QUEUE, []),
+        syncing: false,
+        modalClient: null,
+        selectedReason: '',
+        placeClientId: null,
+      };
+
+      const t = () => I18N[state.lang] || I18N.en;
+
+      /* ======================================================================
+       * HELPERS
+       * ==================================================================== */
+      function loadJson(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function saveCache() {
+        localStorage.setItem(
+          LS.CACHE,
+          JSON.stringify({
+            clients: state.clients,
+            messages: state.messages,
+            magStatus: state.magStatus,
+            savedAt: Date.now(),
+          })
+        );
+      }
+
+      function saveQueue() {
+        localStorage.setItem(LS.QUEUE, JSON.stringify(state.queue));
+        updateSyncIndicators();
+      }
+
+      function loadMissedToday() {
+        const saved = loadJson(LS.MISSED_TODAY, null);
+        if (saved && saved.date === todayIso()) return saved.items || [];
+        return [];
+      }
+
+      function saveMissedToday() {
+        localStorage.setItem(
+          LS.MISSED_TODAY,
+          JSON.stringify({ date: todayIso(), items: state.missedToday })
+        );
+      }
+
+      function todayIso() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function getMondayIso() {
+        const d = new Date();
+        const diff = d.getDay() === 0 ? -6 : 1 - d.getDay();
+        d.setDate(d.getDate() + diff);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function getTodayIndex() {
+        const g = new Date().getDay();
+        return g === 0 ? 6 : g - 1;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      let toastTimer;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+
+      function parseDaysMask(daysStr) {
+        const raw = String(daysStr || 'LMMJVSD').trim();
+        if (!raw) return [true, true, true, true, true, true, true];
+        const up = raw.toUpperCase();
+
+        if (/MA|ME|M1|M2/.test(up)) {
+          return [
+            /L/.test(up),
+            /MA|M1/.test(up),
+            /ME|M2/.test(up),
+            /J/.test(up),
+            /V/.test(up),
+            /S/.test(up),
+            /D/.test(up),
+          ];
+        }
+
+        if (up.length === 7 && /^[LMMJVSD\-_. ]{7}$/.test(up)) {
+          return [
+            up[0] === 'L',
+            up[1] === 'M',
+            up[2] === 'M',
+            up[3] === 'J',
+            up[4] === 'V',
+            up[5] === 'S',
+            up[6] === 'D',
+          ];
+        }
+
+        const mCount = (up.match(/M/g) || []).length;
+        return [
+          up.includes('L'),
+          mCount >= 1,
+          mCount >= 2,
+          up.includes('J'),
+          up.includes('V'),
+          up.includes('S'),
+          up.includes('D'),
+        ];
+      }
+
+      function parseMagazines(magStr) {
+        if (!magStr) return [];
+        return String(magStr)
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .map((part) => {
+            const [rawName, rawQty] = part.split(':');
+            return {
+              name: (rawName || '').trim(),
+              qty: Math.max(1, Number(rawQty) || 1),
+            };
+          })
+          .filter((m) => m.name);
+      }
+
+      function getPubClass(name) {
+        const k = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (k.includes('ici') || k.includes('vesoul') || k.includes('france bleu')) return 'pub-ici';
+        if (k.includes('est republicain') || k === 'er') return 'pub-er';
+        if (k.includes('monde')) return 'pub-monde';
+        if (k.includes('paris match')) return 'pub-pm';
+        if (k === 'elle') return 'pub-elle';
+        if (k.includes('tv7')) return 'pub-tv7';
+        if (k.includes('telecable')) return 'pub-tele';
+        if (k.includes('maxi')) return 'pub-maxi';
+        if (k.includes('le point') || k === 'point') return 'pub-point';
+        if (k.includes('marianne')) return 'pub-marianne';
+        if (k.includes('art')) return 'pub-art';
+        return 'pub-other';
+      }
+
+      function getClientPills(client) {
+        const pills = [];
+        if (Number(client.er_qty) > 0) {
+          const isIci = Boolean(client.er_edition && client.er_edition.trim());
+          const label = isIci ? client.er_edition.trim() : "L'Est Républicain";
+          pills.push({
+            label,
+            qty: Number(client.er_qty),
+            cls: isIci ? 'pub-ici' : 'pub-er',
+          });
+        }
+        if (Number(client.monde_qty) > 0) {
+          pills.push({
+            label: 'Le Monde',
+            qty: Number(client.monde_qty),
+            cls: 'pub-monde',
+          });
+        }
+        parseMagazines(client.magazines).forEach((m) => {
+          pills.push({
+            label: m.name,
+            qty: m.qty,
+            cls: getPubClass(m.name),
+          });
+        });
+        return pills;
+      }
+
+      function hasMagazines(client) {
+        return parseMagazines(client.magazines).length > 0;
+      }
+
+      function formatAddress(client) {
+        return [client.number, client.street].filter(Boolean).join(' ').trim() || client.street || '—';
+      }
+
+      /* ======================================================================
+       * NETWORK & OFFLINE QUEUE
+       * ==================================================================== */
+      async function apiPost(payload) {
+        if (!state.apiUrl) return { ok: true, demo: true };
+
+        if (!navigator.onLine) {
+          state.queue.push(payload);
+          saveQueue();
+          showToast(t().savedOffline);
+          return { ok: true, queued: true };
+        }
+
+        try {
+          const res = await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Server error');
+          return data;
+        } catch (err) {
+          state.queue.push(payload);
+          saveQueue();
+          showToast(t().savedOffline);
+          return { ok: false, queued: true };
+        }
+      }
+
+      async function flushQueue() {
+        if (!state.apiUrl || !navigator.onLine || !state.queue.length) return;
+        const remaining = [];
+        for (const item of state.queue) {
+          try {
+            const res = await fetch(state.apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(item),
+            });
+            const data = await res.json();
+            if (!data.ok) remaining.push(item);
+          } catch {
+            remaining.push(item);
+          }
+        }
+        state.queue = remaining;
+        saveQueue();
+      }
+
+      async function syncFromServer(silent = false) {
+        if (!state.apiUrl) {
+          const cached = loadJson(LS.CACHE, null);
+          if (cached && Array.isArray(cached.clients) && cached.clients.length) {
+            state.clients = cached.clients;
+            state.messages = cached.messages || [];
+            state.magStatus = cached.magStatus || [];
+          } else {
+            state.clients = structuredClone(DEMO_DATA.clients);
+            state.messages = structuredClone(DEMO_DATA.messages);
+            state.magStatus = structuredClone(DEMO_DATA.magStatus);
+          }
+          render();
+          return;
+        }
+
+        state.syncing = true;
+        updateSyncIndicators();
+
+        try {
+          await flushQueue();
+          const url = state.apiUrl + (state.apiUrl.includes('?') ? '&' : '?') + 'action=getAll';
+          const res = await fetch(url, { cache: 'no-store' });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Failed to load');
+
+          state.clients = (data.clients || []).sort((a, b) => (a.order || 0) - (b.order || 0));
+          state.messages = data.messages || [];
+          state.magStatus = data.magStatus || [];
+          saveCache();
+          if (!silent) showToast(t().synced);
+        } catch {
+          const cached = loadJson(LS.CACHE, null);
+          if (cached) {
+            state.clients = cached.clients || [];
+            state.messages = cached.messages || [];
+            state.magStatus = cached.magStatus || [];
+          }
+          if (!silent) showToast(t().syncFailed);
+        } finally {
+          state.syncing = false;
+          render();
+        }
+      }
+
+      function updateSyncIndicators() {
+        const dot = document.getElementById('syncDot');
+        dot.className = 'sync-dot';
+        if (state.syncing) dot.classList.add('syncing');
+        else if (!state.apiUrl) dot.classList.add('demo');
+        else if (!navigator.onLine) dot.classList.add('offline');
+
+        const qBadge = document.getElementById('queueBadge');
+        if (state.queue.length > 0) {
+          qBadge.style.display = 'flex';
+          qBadge.textContent = String(state.queue.length);
+        } else {
+          qBadge.style.display = 'none';
+        }
+      }
+
+      /* ======================================================================
+       * FILTERING & MORNING BAG COUNT
+       * ==================================================================== */
+      function getVisibleRouteClients() {
+        const q = state.search.trim().toLowerCase();
+        return state.clients
+          .filter((c) => c.status === 'Active')
+          .filter((c) => {
+            if (state.activeBatchFilter) {
+              return String(c.mag_day || '').toLowerCase().includes(state.activeBatchFilter.toLowerCase());
+            }
+            const mask = parseDaysMask(c.days);
+            return mask[state.selectedDay];
+          })
+          .filter((c) => {
+            if (!q) return true;
+            const hay = `${c.number} ${c.street} ${c.name} ${c.magazines} ${c.er_edition} ${c.note}`.toLowerCase();
+            return hay.includes(q);
+          })
+          .sort((a, b) => (a.order || 0) - (b.order || 0));
+      }
+
+      function getNewClients() {
+        return state.clients.filter((c) => c.status === 'New');
+      }
+
+      function computeBagCounts(clients) {
+        let er = 0;
+        let ici = 0;
+        let monde = 0;
+        const mags = {};
+
+        clients.forEach((c) => {
+          const erQty = Number(c.er_qty) || 0;
+          if (erQty > 0) {
+            if (c.er_edition && c.er_edition.trim()) ici += erQty;
+            else er += erQty;
+          }
+          monde += Number(c.monde_qty) || 0;
+          parseMagazines(c.magazines).forEach((m) => {
+            mags[m.name] = (mags[m.name] || 0) + m.qty;
+          });
+        });
+
+        const chips = [];
+        if (er > 0) chips.push(`${t().erShort} ${er}`);
+        if (ici > 0) chips.push(`ici ${ici}`);
+        if (monde > 0) chips.push(`${t().mondeShort} ${monde}`);
+        Object.entries(mags)
+          .sort((a, b) => b[1] - a[1])
+          .forEach(([name, qty]) => chips.push(`${name} ${qty}`));
+
+        return chips;
+      }
+
+      /* ======================================================================
+       * RENDERING
+       * ==================================================================== */
+      function render() {
+        updateSyncIndicators();
+        renderHeader();
+        renderDemoBanner();
+        renderPinnedAlert();
+        renderWalletCards();
+        renderNewClients();
+        renderRouteList();
+        document.getElementById('finishTourBtn').textContent = t().finishTour;
+        document.getElementById('reorderToggleBtn').classList.toggle('active', state.reorderMode);
+      }
+
+      function renderHeader() {
+        const visible = getVisibleRouteClients();
+        const chips = computeBagCounts(visible);
+        const bagEl = document.getElementById('bagCount');
+        bagEl.innerHTML = chips.length
+          ? chips.map((c) => `<span class="bag-chip">${escapeHtml(c)}</span>`).join('')
+          : `<span class="bag-chip">0</span>`;
+
+        const dayEl = document.getElementById('daySelector');
+        dayEl.innerHTML = t()
+          .daysShort.map(
+            (label, idx) =>
+              `<button class="day-pill ${idx === state.selectedDay && !state.activeBatchFilter ? 'active' : ''}" data-day="${idx}">${label}</button>`
+          )
+          .join('');
+
+        const searchEl = document.getElementById('searchInput');
+        searchEl.placeholder = t().searchPlaceholder;
+        document.getElementById('searchClear').classList.toggle('visible', Boolean(state.search));
+
+        const pinnedCount = state.messages.filter((m) => m.pinned).length;
+        const badge = document.getElementById('alertsBadge');
+        if (pinnedCount > 0) {
+          badge.style.display = 'flex';
+          badge.textContent = String(pinnedCount);
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+
+      function renderDemoBanner() {
+        const el = document.getElementById('demoBanner');
+        if (!state.apiUrl) {
+          el.style.display = 'flex';
+          document.getElementById('demoBannerText').textContent = t().demoBanner;
+          document.getElementById('openSettingsFromBanner').textContent = t().connect;
+        } else {
+          el.style.display = 'none';
+        }
+      }
+
+      function renderPinnedAlert() {
+        const container = document.getElementById('pinnedAlertContainer');
+        const pinned = state.messages.find((m) => m.pinned);
+        if (!pinned) {
+          container.innerHTML = '';
+          return;
+        }
+        const primary = state.lang === 'fr' ? pinned.message_fr || pinned.message_en : pinned.message_en || pinned.message_fr;
+        const secondary = state.lang === 'fr' ? '' : pinned.message_fr;
+
+        container.innerHTML = `
+          <div class="alert-card">
+            <div class="alert-head">
+              <span>⚠ ${escapeHtml(t().pinnedAlert)} · ${escapeHtml(pinned.date || '')}</span>
+              <span style="opacity:.8">${escapeHtml(pinned.tour || '')}</span>
+            </div>
+            <div class="alert-body">${escapeHtml(primary)}</div>
+            ${secondary ? `<div class="alert-fr">${escapeHtml(secondary)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      function renderWalletCards() {
+        const container = document.getElementById('walletContainer');
+        const filterContainer = document.getElementById('batchFilterContainer');
+
+        const pendingBatches = state.magStatus.filter((m) => m.status === 'Pending');
+        if (!pendingBatches.length) {
+          container.innerHTML = '';
+        } else {
+          container.innerHTML = pendingBatches
+            .map((b) => {
+              const dayKey = b.batch.toLowerCase().includes('thu') ? 'Thu' : 'Mon';
+              const count = state.clients.filter(
+                (c) => c.status === 'Active' && String(c.mag_day || '').toLowerCase().includes(dayKey.toLowerCase())
+              ).length;
+              return `
+                <div class="wallet-card">
+                  <div class="wallet-top">
+                    <div class="wallet-title">${escapeHtml(b.batch)}</div>
+                    <span class="wallet-status">${escapeHtml(t().pending)}</span>
+                  </div>
+                  <div class="wallet-sub">${escapeHtml(t().batchClients(count))} · ${escapeHtml(b.week_start)}</div>
+                  <div class="wallet-actions">
+                    <button class="wallet-btn" data-view-batch="${dayKey}">${escapeHtml(t().viewClients)}</button>
+                    <button class="wallet-btn primary" data-deliver-batch="${escapeHtml(b.batch)}" data-week="${escapeHtml(b.week_start)}">${escapeHtml(t().markDelivered)}</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+
+        if (state.activeBatchFilter) {
+          const label = state.activeBatchFilter === 'Mon' ? 'Monday Magazines' : 'Thursday Magazines';
+          filterContainer.innerHTML = `
+            <div class="batch-filter-bar">
+              <span>${escapeHtml(label)}</span>
+              <button class="small-btn" id="exitBatchFilterBtn">${escapeHtml(t().exitBatch)}</button>
+            </div>
+          `;
+        } else {
+          filterContainer.innerHTML = '';
+        }
+      }
+
+      function renderNewClients() {
+        const container = document.getElementById('newClientsContainer');
+        const news = getNewClients();
+        if (!news.length) {
+          container.innerHTML = '';
+          return;
+        }
+        container.innerHTML = `
+          <div class="new-clients-zone">
+            <div class="section-head" style="margin-top:0;color:#A9E69B;">
+              <span>${escapeHtml(t().newClientsTitle)}</span>
+              <span>${news.length}</span>
+            </div>
+            <div class="new-zone-hint">${escapeHtml(t().newClientsHint)}</div>
+            <div class="cards-list">
+              ${news.map((c) => renderClientCardHtml(c, true)).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderRouteList() {
+        const list = getVisibleRouteClients();
+        document.getElementById('routeSectionTitle').textContent = t().routeStops;
+        document.getElementById('routeCountLabel').textContent = t().stopsCount(list.length);
+
+        const el = document.getElementById('routeList');
+        if (!list.length) {
+          el.innerHTML = `<div class="empty-state">${escapeHtml(t().noStops)}</div>`;
+          return;
+        }
+        el.innerHTML = list.map((c) => renderClientCardHtml(c, false)).join('');
+      }
+
+      function renderClientCardHtml(client, isNewSection) {
+        const isMag = hasMagazines(client);
+        const isExpanded = state.expandedId === client.id;
+        const missedEntry = state.missedToday.find((m) => m.id === client.id);
+        const pills = getClientPills(client);
+        const showHandle = isNewSection || state.reorderMode;
+
+        const dayLetters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+        const mask = parseDaysMask(client.days);
+
+        return `
+          <div class="swipe-wrapper" data-id="${escapeHtml(client.id)}" data-new="${isNewSection ? '1' : '0'}">
+            <div class="swipe-bg">${escapeHtml(t().swipeMissed)}</div>
+            <div class="client-card ${isMag ? 'is-mag' : ''} ${isExpanded ? 'expanded' : ''} ${missedEntry ? 'is-missed' : ''}" data-card-id="${escapeHtml(client.id)}">
+              <div class="card-row-1">
+                <div class="card-address">${escapeHtml(formatAddress(client))}</div>
+                <div class="card-right-tools">
+                  ${isNewSection ? `<span class="new-badge">NEW</span>` : ''}
+                  ${isNewSection ? `<button class="small-btn" data-place-id="${escapeHtml(client.id)}">${escapeHtml(t().placeBtn)}</button>` : ''}
+                  ${missedEntry ? `<span class="missed-badge">${escapeHtml(missedEntry.reason)}</span>` : ''}
+                  ${
+                    showHandle
+                      ? `<span class="drag-handle" data-drag-id="${escapeHtml(client.id)}" aria-label="Drag to reorder">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <circle cx="9" cy="6" r="2"/><circle cx="15" cy="6" r="2"/>
+                            <circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/>
+                            <circle cx="9" cy="18" r="2"/><circle cx="15" cy="18" r="2"/>
+                          </svg>
+                        </span>`
+                      : ''
+                  }
+                </div>
+              </div>
+              <div class="card-name">${escapeHtml(client.name || '—')}</div>
+              <div class="pills-row">
+                ${pills
+                  .map((p) => `<span class="pub-pill ${p.cls}">${escapeHtml(p.label)} · ${p.qty}</span>`)
+                  .join('')}
+              </div>
+              ${
+                isExpanded
+                  ? `
+                    <div class="card-details">
+                      <div class="detail-grid">
+                        ${
+                          client.door_code
+                            ? `<span class="door-code-pill">🔑 ${escapeHtml(t().doorCode)}: ${escapeHtml(client.door_code)}</span>`
+                            : ''
+                        }
+                        <span class="days-strip">
+                          ${dayLetters
+                            .map((l, i) => `<span class="day-dot ${mask[i] ? 'on' : ''}">${l}</span>`)
+                            .join('')}
+                        </span>
+                      </div>
+                      ${client.note ? `<div class="detail-note">📝 ${escapeHtml(client.note)}</div>` : ''}
+                      ${client.email_alert ? `<div class="detail-alert">⚠ ${escapeHtml(client.email_alert)}</div>` : ''}
+                      <div class="detail-actions">
+                        <button class="small-btn danger" data-missed-btn="${escapeHtml(client.id)}">${escapeHtml(t().markMissed)}</button>
+                      </div>
+                    </div>
+                  `
+                  : ''
+              }
+            </div>
+          </div>
+        `;
+      }
+
+      /* ======================================================================
+       * INTERACTIONS: SWIPE LEFT (MISSED) & POINTER DRAG-AND-DROP
+       * ==================================================================== */
+      let swipeState = null;
+
+      document.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.target.closest('.drag-handle') || e.target.closest('button')) return;
+          const card = e.target.closest('.client-card');
+          if (!card) return;
+          const touch = e.touches[0];
+          swipeState = {
+            card,
+            id: card.dataset.cardId,
+            startX: touch.clientX,
+            startY: touch.clientY,
+            dx: 0,
+            locked: false,
+          };
+        },
+        { passive: true }
+      );
+
+      document.addEventListener(
+        'touchmove',
+        (e) => {
+          if (!swipeState) return;
+          const touch = e.touches[0];
+          const dx = touch.clientX - swipeState.startX;
+          const dy = touch.clientY - swipeState.startY;
+          if (!swipeState.locked) {
+            if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+              swipeState = null;
+              return;
+            }
+            if (dx < -12) swipeState.locked = true;
+          }
+          if (swipeState && swipeState.locked) {
+            swipeState.dx = Math.max(-130, Math.min(0, dx));
+            swipeState.card.style.transition = 'none';
+            swipeState.card.style.transform = `translateX(${swipeState.dx}px)`;
+          }
+        },
+        { passive: true }
+      );
+
+      document.addEventListener('touchend', () => {
+        if (!swipeState) return;
+        const { card, id, dx } = swipeState;
+        card.style.transition = '';
+        card.style.transform = '';
+        swipeState = null;
+        if (dx <= -75) {
+          openMissedModal(id);
+        }
+      });
+
+      let dragState = null;
+
+      document.addEventListener('pointerdown', (e) => {
+        const handle = e.target.closest('.drag-handle');
+        if (!handle) return;
+        e.preventDefault();
+        const id = handle.dataset.dragId;
+        const card = handle.closest('.client-card');
+        if (!card) return;
+
+        const rect = card.getBoundingClientRect();
+        const ghost = card.cloneNode(true);
+        ghost.classList.add('drag-ghost', 'dragging');
+        ghost.style.top = rect.top + 'px';
+        document.body.appendChild(ghost);
+
+        const indicator = document.createElement('div');
+        indicator.className = 'drop-indicator';
+
+        dragState = {
+          id,
+          ghost,
+          indicator,
+          offsetY: e.clientY - rect.top,
+          targetIndex: null,
+        };
+        handle.setPointerCapture(e.pointerId);
+      });
+
+      document.addEventListener('pointermove', (e) => {
+        if (!dragState) return;
+        dragState.ghost.style.top = e.clientY - dragState.offsetY + 'px';
+
+        const routeEl = document.getElementById('routeList');
+        const items = Array.from(routeEl.querySelectorAll('.swipe-wrapper'));
+        if (!items.length) return;
+
+        let insertIdx = items.length;
+        for (let i = 0; i < items.length; i++) {
+          const r = items[i].getBoundingClientRect();
+          if (e.clientY < r.top + r.height / 2) {
+            insertIdx = i;
+            break;
+          }
+        }
+        dragState.targetIndex = insertIdx;
+        if (insertIdx < items.length) {
+          routeEl.insertBefore(dragState.indicator, items[insertIdx]);
+        } else {
+          routeEl.appendChild(dragState.indicator);
+        }
+      });
+
+      document.addEventListener('pointerup', () => {
+        if (!dragState) return;
+        const { id, ghost, indicator, targetIndex } = dragState;
+        ghost.remove();
+        indicator.remove();
+        dragState = null;
+
+        if (targetIndex !== null) {
+          commitClientPosition(id, targetIndex);
+        }
+      });
+
+      async function commitClientPosition(clientId, targetVisibleIndex) {
+        const visible = getVisibleRouteClients().filter((c) => c.id !== clientId);
+        const moved = state.clients.find((c) => c.id === clientId);
+        if (!moved) return;
+
+        const prev = targetVisibleIndex > 0 ? visible[targetVisibleIndex - 1] : null;
+        const next = targetVisibleIndex < visible.length ? visible[targetVisibleIndex] : null;
+
+        let newOrder;
+        if (!prev && !next) newOrder = 10;
+        else if (!prev) newOrder = Math.max(1, (next.order || 10) - 10);
+        else if (!next) newOrder = (prev.order || 0) + 10;
+        else newOrder = Math.round(((prev.order || 0) + (next.order || 0)) / 2);
+
+        const needsRespace =
+          (prev && newOrder === prev.order) || (next && newOrder === next.order);
+
+        moved.status = 'Active';
+        moved.order = newOrder;
+
+        let updates;
+        if (needsRespace) {
+          const activeSorted = state.clients
+            .filter((c) => c.status === 'Active' && c.id !== clientId)
+            .sort((a, b) => (a.order || 0) - (b.order || 0));
+          const insertPos = prev
+            ? activeSorted.findIndex((c) => c.id === prev.id) + 1
+            : 0;
+          activeSorted.splice(insertPos, 0, moved);
+          updates = activeSorted.map((c, idx) => {
+            c.order = (idx + 1) * 10;
+            return { id: c.id, order: c.order, status: 'Active' };
+          });
+        } else {
+          updates = [{ id: moved.id, order: moved.order, status: 'Active' }];
+        }
+
+        saveCache();
+        render();
+        showToast(t().orderSaved);
+        await apiPost({ action: 'saveOrder', updates });
+      }
+
+      /* ======================================================================
+       * MODALS & ACTIONS
+       * ==================================================================== */
+      function openModal(id) {
+        document.getElementById(id).classList.add('open');
+      }
+      function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+      }
+
+      function openMissedModal(clientId) {
+        const client = state.clients.find((c) => c.id === clientId);
+        if (!client) return;
+        state.modalClient = client;
+        state.selectedReason = t().reasons[0];
+
+        document.getElementById('missedTitle').textContent = t().missedTitle;
+        document.getElementById('missedClientInfo').textContent = `${formatAddress(client)} — ${client.name}`;
+        document.getElementById('missedNoteLabel').textContent = t().noteOptional;
+        document.getElementById('missedNoteInput').placeholder = t().notePlaceholder;
+        document.getElementById('missedNoteInput').value = '';
+        document.getElementById('missedCancelBtn').textContent = t().cancel;
+        document.getElementById('missedConfirmBtn').textContent = t().saveMissed;
+
+        const grid = document.getElementById('reasonGrid');
+        grid.innerHTML = t()
+          .reasons.map(
+            (r, i) =>
+              `<button class="reason-btn ${i === 0 ? 'selected' : ''}" data-reason="${escapeHtml(r)}">${escapeHtml(r)}</button>`
+          )
+          .join('');
+
+        openModal('missedModal');
+      }
+
+      async function confirmMissed() {
+        const client = state.modalClient;
+        if (!client) return;
+        const reason = state.selectedReason || t().reasons[0];
+        const note = document.getElementById('missedNoteInput').value.trim();
+        const address = formatAddress(client);
+
+        state.missedToday = state.missedToday.filter((m) => m.id !== client.id);
+        state.missedToday.push({
+          id: client.id,
+          client_name: client.name,
+          address,
+          reason,
+          note,
+        });
+        saveMissedToday();
+        closeModal('missedModal');
+        render();
+        showToast(t().missedLogged);
+
+        await apiPost({
+          action: 'logMissed',
+          date: todayIso(),
+          day: I18N.en.daysShort[state.selectedDay],
+          client_name: client.name,
+          address,
+          reason,
+          note,
+        });
+      }
+
+      function openFinishModal() {
+        document.getElementById('finishTitle').textContent = t().finishTitle;
+        document.getElementById('finishNoteLabel').textContent = t().finishNoteLabel;
+        document.getElementById('finishNoteInput').value = '';
+        document.getElementById('finishCancelBtn').textContent = t().cancel;
+        document.getElementById('finishConfirmBtn').textContent = t().confirmFinish;
+
+        const listEl = document.getElementById('finishMissedList');
+        if (!state.missedToday.length) {
+          document.getElementById('finishSummaryText').textContent = t().finishZero;
+          listEl.innerHTML = '';
+        } else {
+          document.getElementById('finishSummaryText').textContent = t().finishSome(state.missedToday.length);
+          listEl.innerHTML = state.missedToday
+            .map(
+              (m) => `
+                <div class="msg-item">
+                  <strong>${escapeHtml(m.address)}</strong> · ${escapeHtml(m.client_name)}<br/>
+                  <span style="color:#FFB4B2;font-size:12.5px;">${escapeHtml(m.reason)}${m.note ? ' — ' + escapeHtml(m.note) : ''}</span>
+                </div>
+              `
+            )
+            .join('');
+        }
+        openModal('finishModal');
+      }
+
+      async function confirmFinishTour() {
+        const extra = document.getElementById('finishNoteInput').value.trim();
+        const summary = state.missedToday.length
+          ? `${state.missedToday.length} missed: ${state.missedToday.map((m) => `${m.client_name} (${m.reason})`).join('; ')}`
+          : '0 missed';
+        const note = extra ? `${summary} | ${extra}` : summary;
+
+        closeModal('finishModal');
+        showToast(t().tourLogged);
+
+        await apiPost({
+          action: 'completeTour',
+          date: todayIso(),
+          day: I18N.en.daysShort[state.selectedDay],
+          note,
+        });
+      }
+
+      function openMessagesModal() {
+        document.getElementById('messagesTitle').textContent = t().messagesTitle;
+        document.getElementById('messagesSub').textContent = t().messagesSub;
+        document.getElementById('messagesCloseBtn').textContent = t().close;
+
+        const listEl = document.getElementById('messagesList');
+        if (!state.messages.length) {
+          listEl.innerHTML = `<div class="empty-state">${escapeHtml(t().noMessages)}</div>`;
+        } else {
+          listEl.innerHTML = state.messages
+            .map(
+              (m) => `
+                <div class="msg-item">
+                  <div class="msg-meta">
+                    <span>${escapeHtml(m.date || '')}</span>
+                    <span>${escapeHtml(m.tour || '')}</span>
+                  </div>
+                  <div style="font-size:13.5px;line-height:1.4;">${escapeHtml(m.message_en || m.message_fr)}</div>
+                  ${
+                    m.message_fr && m.message_en && m.message_fr !== m.message_en
+                      ? `<div style="margin-top:6px;font-size:12.5px;color:var(--text-muted);">${escapeHtml(m.message_fr)}</div>`
+                      : ''
+                  }
+                </div>
+              `
+            )
+            .join('');
+        }
+        openModal('messagesModal');
+      }
+
+      function openPlaceModal(clientId) {
+        const client = state.clients.find((c) => c.id === clientId);
+        if (!client) return;
+        state.placeClientId = clientId;
+
+        document.getElementById('placeTitle').textContent = t().placeTitle;
+        document.getElementById('placeClientInfo').textContent = `${formatAddress(client)} — ${client.name}`;
+        document.getElementById('placeSelectLabel').textContent = t().placeSelectLabel;
+        document.getElementById('placeCancelBtn').textContent = t().cancel;
+        document.getElementById('placeConfirmBtn').textContent = t().confirmPlace;
+
+        const active = getVisibleRouteClients();
+        const sel = document.getElementById('placeSelect');
+        sel.innerHTML =
+          `<option value="0">${escapeHtml(t().placeTop)}</option>` +
+          active
+            .map(
+              (c, idx) =>
+                `<option value="${idx + 1}">${escapeHtml(formatAddress(c))} — ${escapeHtml(c.name)}</option>`
+            )
+            .join('');
+
+        openModal('placeModal');
+      }
+
+      function openSettingsModal() {
+        document.getElementById('settingsTitle').textContent = t().settingsTitle;
+        document.getElementById('settingsSub').textContent = t().settingsSub;
+        document.getElementById('langLabel').textContent = t().language;
+        document.getElementById('apiUrlLabel').textContent = t().apiUrlLabel;
+        document.getElementById('apiUrlInput').value = state.apiUrl;
+        document.getElementById('settingsCloseBtn').textContent = t().close;
+        document.getElementById('settingsSaveBtn').textContent = t().saveSync;
+        document.getElementById('queueStatusBox').textContent = t().queueInfo(state.queue.length);
+
+        document.getElementById('langEnBtn').classList.toggle('active', state.lang === 'en');
+        document.getElementById('langFrBtn').classList.toggle('active', state.lang === 'fr');
+        openModal('settingsModal');
+      }
+
+      /* ======================================================================
+       * EVENT LISTENERS
+       * ==================================================================== */
+      document.addEventListener('click', async (e) => {
+        const dayBtn = e.target.closest('.day-pill');
+        if (dayBtn) {
+          state.selectedDay = Number(dayBtn.dataset.day);
+          state.activeBatchFilter = null;
+          render();
+          return;
+        }
+
+        const viewBatchBtn = e.target.closest('[data-view-batch]');
+        if (viewBatchBtn) {
+          state.activeBatchFilter = viewBatchBtn.dataset.viewBatch;
+          render();
+          return;
+        }
+
+        if (e.target.id === 'exitBatchFilterBtn') {
+          state.activeBatchFilter = null;
+          render();
+          return;
+        }
+
+        const deliverBtn = e.target.closest('[data-deliver-batch]');
+        if (deliverBtn) {
+          const batch = deliverBtn.dataset.deliverBatch;
+          const week_start = deliverBtn.dataset.week;
+          const row = state.magStatus.find((m) => m.batch === batch && m.week_start === week_start);
+          if (row) {
+            row.status = 'Delivered';
+            row.delivered_date = todayIso();
+          }
+          if (state.activeBatchFilter) state.activeBatchFilter = null;
+          saveCache();
+          render();
+          showToast(t().batchMarked(batch));
+          await apiPost({
+            action: 'updateMagStatus',
+            week_start,
+            batch,
+            status: 'Delivered',
+            delivered_date: todayIso(),
+          });
+          return;
+        }
+
+        const placeBtn = e.target.closest('[data-place-id]');
+        if (placeBtn) {
+          e.stopPropagation();
+          openPlaceModal(placeBtn.dataset.placeId);
+          return;
+        }
+
+        const missedBtn = e.target.closest('[data-missed-btn]');
+        if (missedBtn) {
+          e.stopPropagation();
+          openMissedModal(missedBtn.dataset.missedBtn);
+          return;
+        }
+
+        const reasonBtn = e.target.closest('.reason-btn');
+        if (reasonBtn) {
+          state.selectedReason = reasonBtn.dataset.reason;
+          document.querySelectorAll('.reason-btn').forEach((b) => b.classList.remove('selected'));
+          reasonBtn.classList.add('selected');
+          return;
+        }
+
+        const card = e.target.closest('.client-card');
+        if (card && !e.target.closest('.drag-handle') && !e.target.closest('button')) {
+          const id = card.dataset.cardId;
+          state.expandedId = state.expandedId === id ? null : id;
+          render();
+          return;
+        }
+
+        if (e.target.classList.contains('modal-backdrop')) {
+          e.target.classList.remove('open');
+        }
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        render();
+      });
+
+      document.getElementById('searchClear').addEventListener('click', () => {
+        state.search = '';
+        document.getElementById('searchInput').value = '';
+        render();
+      });
+
+      document.getElementById('reorderToggleBtn').addEventListener('click', () => {
+        state.reorderMode = !state.reorderMode;
+        showToast(state.reorderMode ? t().reorderOn : t().reorderOff);
+        render();
+      });
+
+      document.getElementById('alertsBtn').addEventListener('click', openMessagesModal);
+      document.getElementById('syncBtn').addEventListener('click', () => syncFromServer(false));
+      document.getElementById('settingsBtn').addEventListener('click', openSettingsModal);
+      document.getElementById('openSettingsFromBanner').addEventListener('click', openSettingsModal);
+      document.getElementById('finishTourBtn').addEventListener('click', openFinishModal);
+
+      document.getElementById('missedCancelBtn').addEventListener('click', () => closeModal('missedModal'));
+      document.getElementById('missedConfirmBtn').addEventListener('click', confirmMissed);
+      document.getElementById('finishCancelBtn').addEventListener('click', () => closeModal('finishModal'));
+      document.getElementById('finishConfirmBtn').addEventListener('click', confirmFinishTour);
+      document.getElementById('messagesCloseBtn').addEventListener('click', () => closeModal('messagesModal'));
+      document.getElementById('placeCancelBtn').addEventListener('click', () => closeModal('placeModal'));
+      document.getElementById('placeConfirmBtn').addEventListener('click', () => {
+        const idx = Number(document.getElementById('placeSelect').value) || 0;
+        const id = state.placeClientId;
+        closeModal('placeModal');
+        if (id) commitClientPosition(id, idx);
+      });
+
+      document.getElementById('langEnBtn').addEventListener('click', () => {
+        state.lang = 'en';
+        localStorage.setItem(LS.LANG, 'en');
+        openSettingsModal();
+        render();
+      });
+      document.getElementById('langFrBtn').addEventListener('click', () => {
+        state.lang = 'fr';
+        localStorage.setItem(LS.LANG, 'fr');
+        openSettingsModal();
+        render();
+      });
+
+      document.getElementById('settingsCloseBtn').addEventListener('click', () => closeModal('settingsModal'));
+      document.getElementById('settingsSaveBtn').addEventListener('click', () => {
+        state.apiUrl = document.getElementById('apiUrlInput').value.trim();
+        localStorage.setItem(LS.API_URL, state.apiUrl);
+        closeModal('settingsModal');
+        syncFromServer(false);
+      });
+
+      window.addEventListener('online', () => {
+        updateSyncIndicators();
+        syncFromServer(true);
+      });
+      window.addEventListener('offline', updateSyncIndicators);
+
+      /* ======================================================================
+       * BOOT & SERVICE WORKER REGISTRATION
+       * ==================================================================== */
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      const cached = loadJson(LS.CACHE, null);
+      if (cached && Array.isArray(cached.clients) && cached.clients.length) {
+        state.clients = cached.clients;
+        state.messages = cached.messages || [];
+        state.magStatus = cached.magStatus || [];
+        render();
+      }
+      syncFromServer(true);
+    })();
+  </script>
+</body>
+</html>

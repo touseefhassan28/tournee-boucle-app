@@ -33,7 +33,10 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html, body {
       margin: 0;
@@ -50,20 +53,27 @@
       padding-bottom: calc(96px + var(--safe-bottom));
     }
 
-    button, input, textarea, select, a { font: inherit; color: inherit; }
+    button, input, textarea, select, a {
+      font: inherit;
+      color: inherit;
+    }
 
+    /* GPU-only micro-animations (transform + opacity only) */
     @keyframes viewEnter {
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
     @keyframes cardFadeIn {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
     @keyframes pulse {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.35; }
     }
+
     @keyframes slideUp {
       from { transform: translateY(20px); opacity: 0.6; }
       to { transform: translateY(0); opacity: 1; }
@@ -72,7 +82,9 @@
     .view-enter { animation: viewEnter 180ms ease-out both; }
     .stagger-card { animation: cardFadeIn 200ms ease-out both; }
 
-    .pressable { transition: transform 150ms ease-out, opacity 150ms ease-out; }
+    .pressable {
+      transition: transform 150ms ease-out, opacity 150ms ease-out;
+    }
     .pressable:active { transform: scale(0.985); }
 
     @media (prefers-reduced-motion: reduce) {
@@ -80,6 +92,7 @@
       .pressable, .client-card, .swipe-wrapper, .toast, .bottom-nav { transition: none !important; }
     }
 
+    /* Top Header */
     .app-header {
       position: sticky;
       top: 0;
@@ -100,7 +113,13 @@
       margin: 0 auto;
     }
 
-    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
     .header-avatar {
       width: 28px;
       height: 28px;
@@ -109,6 +128,7 @@
       border: 1px solid var(--border);
       flex-shrink: 0;
     }
+
     .brand-title {
       font-size: 18px;
       font-weight: 700;
@@ -129,7 +149,12 @@
     .sync-dot.demo { background: var(--blue); }
     .sync-dot.syncing { animation: pulse 1s infinite; }
 
-    .header-actions { display: flex; align-items: center; gap: 7px; }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
     .icon-btn {
       position: relative;
       background: var(--surface);
@@ -143,8 +168,16 @@
       justify-content: center;
       cursor: pointer;
     }
-    .icon-btn.active { border-color: var(--blue); background: rgba(37, 99, 235, 0.24); color: #BFDBFE; }
-    .icon-btn.wake-on { border-color: var(--warn); background: rgba(245, 158, 11, 0.2); color: #FDE68A; }
+    .icon-btn.active {
+      border-color: var(--blue);
+      background: rgba(37, 99, 235, 0.24);
+      color: #BFDBFE;
+    }
+    .icon-btn.wake-on {
+      border-color: var(--warn);
+      background: rgba(245, 158, 11, 0.2);
+      color: #FDE68A;
+    }
 
     .badge-count {
       position: absolute;
@@ -163,7 +196,11 @@
       justify-content: center;
     }
 
-    main { padding: 12px 12px 24px; max-width: 680px; margin: 0 auto; }
+    main {
+      padding: 12px 12px 24px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
 
     .demo-banner {
       background: rgba(37, 99, 235, 0.16);
@@ -178,6 +215,7 @@
       justify-content: space-between;
       gap: 10px;
     }
+
     .banner-btn {
       background: var(--blue);
       border: none;
@@ -190,17 +228,25 @@
       white-space: nowrap;
     }
 
-    .dash-grid { display: flex; flex-direction: column; gap: 14px; }
+    /* Home Dashboard (2 Focused Cards) */
+    .dash-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
     .dash-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 16px;
     }
+
     .dash-hero {
       background: linear-gradient(155deg, #252B3B 0%, #242526 100%);
       border-color: rgba(37, 99, 235, 0.45);
     }
+
     .dash-card-head {
       display: flex;
       align-items: center;
@@ -208,9 +254,27 @@
       gap: 8px;
       margin-bottom: 10px;
     }
-    .dash-card-title { font-size: 14.5px; font-weight: 700; color: var(--text); }
-    .dash-card-meta { font-size: 12.5px; color: var(--text-muted); font-weight: 600; }
-    .hero-day { font-size: 26px; font-weight: 800; letter-spacing: -0.4px; color: #FFFFFF; margin-bottom: 4px; }
+
+    .dash-card-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .dash-card-meta {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .hero-day {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      color: #FFFFFF;
+      margin-bottom: 4px;
+    }
+
     .hero-stats {
       font-size: 14px;
       color: var(--text-muted);
@@ -220,6 +284,7 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+
     .progress-track {
       width: 100%;
       height: 7px;
@@ -228,6 +293,7 @@
       overflow: hidden;
       margin-bottom: 14px;
     }
+
     .progress-fill {
       height: 100%;
       border-radius: 99px;
@@ -235,6 +301,7 @@
       transform-origin: left center;
       transition: transform 220ms ease-out;
     }
+
     .start-route-btn {
       width: 100%;
       padding: 14px 16px;
@@ -250,9 +317,21 @@
       justify-content: center;
       gap: 8px;
     }
-    .last-synced { margin-top: 10px; font-size: 12px; color: var(--text-muted); text-align: center; }
 
-    .bag-list { display: flex; flex-direction: column; gap: 8px; }
+    .last-synced {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Vertical Morning Bag Count List */
+    .bag-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .bag-row {
       display: flex;
       align-items: center;
@@ -263,9 +342,24 @@
       border: 1px solid var(--border);
       border-radius: 12px;
     }
+
     .bag-row.zero { opacity: 0.52; }
-    .bag-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .bag-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pub-c, #64748B); flex-shrink: 0; }
+
+    .bag-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .bag-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--pub-c, #64748B);
+      flex-shrink: 0;
+    }
+
     .bag-name {
       font-size: 15px;
       font-weight: 600;
@@ -274,6 +368,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
     .bag-qty-box {
       min-width: 38px;
       height: 30px;
@@ -288,8 +383,13 @@
       border: 1px solid var(--border);
       color: #FFFFFF;
     }
-    .bag-qty-box.zero { color: var(--text-dim); font-weight: 600; }
 
+    .bag-qty-box.zero {
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    /* Vivid 10-Publication Color System */
     .pub-er       { --pub-c: #2563EB; --pub-qty-text: #FFFFFF; }
     .pub-ici      { --pub-c: #3B82F6; --pub-qty-text: #FFFFFF; }
     .pub-monde    { --pub-c: #14B8A6; --pub-qty-text: #062825; }
@@ -303,7 +403,13 @@
     .pub-art      { --pub-c: #D97706; --pub-qty-text: #FFFFFF; }
     .pub-other    { --pub-c: #64748B; --pub-qty-text: #FFFFFF; }
 
-    .pills-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    /* Publication Capsules (Bigger ~15-20%) */
+    .pills-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
     .pub-pill {
       --pub-c: #64748B;
       --pub-qty-text: #FFFFFF;
@@ -319,6 +425,7 @@
       color: #FFFFFF;
       line-height: 1.2;
     }
+
     .pub-qty {
       min-width: 24px;
       height: 24px;
@@ -332,10 +439,27 @@
       background: var(--pub-c);
       color: var(--pub-qty-text);
     }
-    .pub-qty.multi { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45); filter: brightness(1.08); }
 
-    .route-controls { margin-bottom: 12px; display: flex; flex-direction: column; gap: 9px; }
-    .controls-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .pub-qty.multi {
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+      filter: brightness(1.08);
+    }
+
+    /* Route Controls */
+    .route-controls {
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
     .controls-row::-webkit-scrollbar { display: none; }
 
     .day-pill {
@@ -349,7 +473,11 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .day-pill.active { background: var(--blue); color: #FFFFFF; border-color: var(--blue); }
+    .day-pill.active {
+      background: var(--blue);
+      color: #FFFFFF;
+      border-color: var(--blue);
+    }
 
     .search-wrap { position: relative; }
     .search-input {
@@ -410,9 +538,18 @@
       padding: 10px;
       margin-bottom: 12px;
     }
-    .new-zone-hint { font-size: 12.5px; color: #86EFAC; margin-bottom: 8px; }
+    .new-zone-hint {
+      font-size: 12.5px;
+      color: #86EFAC;
+      margin-bottom: 8px;
+    }
 
-    .cards-list { display: flex; flex-direction: column; gap: 10px; }
+    /* Flat, Bigger, Non-Expanding Client Cards */
+    .cards-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
 
     .swipe-wrapper {
       position: relative;
@@ -421,7 +558,12 @@
       touch-action: pan-y;
       transition: opacity 200ms ease-out, transform 200ms ease-out;
     }
-    .swipe-wrapper.collapsing { opacity: 0; transform: scale(0.96); pointer-events: none; }
+
+    .swipe-wrapper.collapsing {
+      opacity: 0;
+      transform: scale(0.96);
+      pointer-events: none;
+    }
 
     .swipe-bg {
       position: absolute;
@@ -438,6 +580,7 @@
     }
     .swipe-bg-edit { color: #93C5FD; opacity: 0; transition: opacity 150ms ease-out; }
     .swipe-bg-missed { color: #FCA5A5; opacity: 0; transition: opacity 150ms ease-out; }
+
     .swipe-wrapper.swiping-left .swipe-bg { background: rgba(239, 68, 68, 0.24); border: 1px solid rgba(239, 68, 68, 0.5); }
     .swipe-wrapper.swiping-left .swipe-bg-missed { opacity: 1; }
     .swipe-wrapper.swiping-right .swipe-bg { background: rgba(37, 99, 235, 0.24); border: 1px solid rgba(37, 99, 235, 0.55); }
@@ -456,13 +599,45 @@
       user-select: none;
       -webkit-user-select: none;
     }
-    .client-card.card-mag { background: var(--mag-bg); border-left: 4px solid var(--mag-border); }
-    .client-card.card-monde-mag { background: var(--monde-mag-bg); border-left: 4px solid var(--monde-mag-border); }
-    .client-card.is-missed { opacity: 0.55; border-color: rgba(239, 68, 68, 0.6); }
-    .client-card.dragging { opacity: 0.95; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65); border-color: var(--blue); z-index: 50; }
-    .drop-indicator { height: 3px; border-radius: 3px; background: var(--blue); margin: 2px 6px; }
 
-    .card-street-row { display: flex; align-items: center; gap: 7px; width: 100%; }
+    /* Distinct whole-card styling for Magazine and Le Monde + Magazine stops */
+    .client-card.card-mag {
+      background: var(--mag-bg);
+      border-left: 4px solid var(--mag-border);
+    }
+
+    .client-card.card-monde-mag {
+      background: var(--monde-mag-bg);
+      border-left: 4px solid var(--monde-mag-border);
+    }
+
+    .client-card.is-missed {
+      opacity: 0.55;
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+
+    .client-card.dragging {
+      opacity: 0.95;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+      border-color: var(--blue);
+      z-index: 50;
+    }
+
+    .drop-indicator {
+      height: 3px;
+      border-radius: 3px;
+      background: var(--blue);
+      margin: 2px 6px;
+    }
+
+    /* Line 1: Street Row */
+    .card-street-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+    }
+
     .house-badge {
       flex-shrink: 0;
       background: var(--blue);
@@ -473,6 +648,7 @@
       border-radius: 9px;
       line-height: 1.1;
     }
+
     .street-pill {
       flex: 1;
       min-width: 0;
@@ -488,6 +664,7 @@
       text-overflow: ellipsis;
       line-height: 1.15;
     }
+
     .door-pill {
       flex-shrink: 0;
       display: inline-flex;
@@ -503,6 +680,7 @@
       color: #FFFFFF;
       line-height: 1.1;
     }
+
     .map-pin-btn {
       flex-shrink: 0;
       width: 34px;
@@ -517,6 +695,7 @@
       text-decoration: none;
       cursor: pointer;
     }
+
     .drag-handle {
       flex-shrink: 0;
       width: 34px;
@@ -532,6 +711,7 @@
       touch-action: none;
     }
 
+    /* Line 2: Client + Inline Note Row */
     .card-client-bar {
       background: var(--surface-pill);
       border: 1px solid var(--border);
@@ -543,8 +723,21 @@
       justify-content: space-between;
       gap: 7px;
     }
-    .client-identity { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-    .client-icon { flex-shrink: 0; color: var(--text-muted); display: inline-flex; align-items: center; }
+
+    .client-identity {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .client-icon {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+    }
+
     .client-name {
       font-size: 15.5px;
       font-weight: 800;
@@ -554,6 +747,7 @@
       line-height: 1.25;
       word-break: break-word;
     }
+
     .inline-note-pill {
       margin-left: auto;
       font-size: 13px;
@@ -565,6 +759,7 @@
       padding: 3px 10px;
       line-height: 1.3;
     }
+
     .missed-inline-pill {
       font-size: 12px;
       font-weight: 700;
@@ -574,6 +769,7 @@
       border-radius: 99px;
       padding: 3px 9px;
     }
+
     .new-badge {
       flex-shrink: 0;
       background: var(--success);
@@ -583,6 +779,7 @@
       padding: 3px 8px;
       border-radius: 99px;
     }
+
     .inline-alert-bar {
       background: rgba(239, 68, 68, 0.18);
       border: 1px solid rgba(239, 68, 68, 0.45);
@@ -592,6 +789,7 @@
       font-size: 13px;
       line-height: 1.35;
     }
+
     .small-btn {
       flex-shrink: 0;
       padding: 6px 10px;
@@ -604,6 +802,7 @@
       cursor: pointer;
     }
 
+    /* Static Finish Tour Card at bottom of route list */
     .finish-tour-card {
       margin-top: 14px;
       background: linear-gradient(135deg, #1B3A26 0%, #1E2822 100%);
@@ -627,7 +826,90 @@
       cursor: pointer;
     }
 
+    /* Completed Home Card */
+    .dash-completed {
+      background: linear-gradient(155deg, #1B3624 0%, #242526 68%);
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+    .completed-badge-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .completed-check {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(34, 197, 94, 0.2);
+      border: 1.5px solid rgba(34, 197, 94, 0.65);
+      color: #86EFAC;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .completed-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1.15;
+    }
+    .completed-sub {
+      font-size: 13.5px;
+      color: #BBF7D0;
+      margin-top: 2px;
+    }
+    .view-route-btn {
+      margin-top: 12px;
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-pill);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Wallet Magazine Cards (Mags Tab) */
     .wallet-stack { display: flex; flex-direction: column; gap: 11px; }
+    .wallet-swipe-wrapper {
+      position: relative;
+      border-radius: 15px;
+      overflow: hidden;
+    }
+    .wallet-swipe-bg {
+      position: absolute;
+      inset: 0;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      font-size: 13px;
+      font-weight: 800;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 140ms ease-out;
+    }
+    .wallet-swipe-wrapper.swiping-left .wallet-swipe-bg {
+      opacity: 1;
+      background: rgba(245, 158, 11, 0.26);
+      color: #FDE68A;
+    }
+    .wallet-swipe-wrapper.swiping-right .wallet-swipe-bg {
+      opacity: 1;
+      background: rgba(168, 85, 247, 0.28);
+      color: #E9D5FF;
+    }
+    .wallet-swipe-wrapper.swiping-left .wallet-bg-right { opacity: 0; }
+    .wallet-swipe-wrapper.swiping-right .wallet-bg-left { opacity: 0; }
     .wallet-card {
       position: relative;
       background: var(--mag-bg);
@@ -635,6 +917,13 @@
       border-left: 4px solid var(--mag-border);
       border-radius: 15px;
       padding: 14px 15px;
+      transition: transform 180ms ease-out;
+      will-change: transform;
+    }
+    .wallet-card.postponed {
+      background: var(--surface);
+      border-color: rgba(245, 158, 11, 0.45);
+      border-left: 4px solid var(--warn);
     }
     .wallet-card.delivered {
       background: var(--surface);
@@ -653,11 +942,27 @@
       background: rgba(245, 158, 11, 0.2);
       color: #FDE68A;
       border: 1px solid rgba(245, 158, 11, 0.4);
+      white-space: nowrap;
+    }
+    .wallet-status.postponed {
+      background: rgba(245, 158, 11, 0.18);
+      color: #FCD34D;
+      border-color: rgba(245, 158, 11, 0.5);
+    }
+    .wallet-status.assigned {
+      background: rgba(168, 85, 247, 0.28);
+      color: #E9D5FF;
+      border-color: rgba(168, 85, 247, 0.65);
     }
     .wallet-status.done {
       background: rgba(34, 197, 94, 0.2);
       color: #86EFAC;
       border-color: rgba(34, 197, 94, 0.4);
+    }
+    .wallet-hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
     }
     .wallet-sub { margin-top: 5px; font-size: 13px; color: var(--text-muted); }
     .wallet-actions { margin-top: 12px; display: flex; gap: 8px; }
@@ -674,6 +979,7 @@
     }
     .wallet-btn.primary { background: #A855F7; color: #FFFFFF; border-color: #A855F7; }
 
+    /* Floating Auto-Hide Pill Bottom Navigation */
     .bottom-nav-wrap {
       position: fixed;
       left: 0;
@@ -685,6 +991,7 @@
       padding: 0 14px;
       pointer-events: none;
     }
+
     .bottom-nav {
       pointer-events: auto;
       width: 100%;
@@ -702,11 +1009,13 @@
       padding: 0 8px;
       transition: transform 220ms ease-out, opacity 220ms ease-out;
     }
+
     .bottom-nav.nav-hidden {
       transform: translateY(calc(100% + 28px));
       opacity: 0;
       pointer-events: none;
     }
+
     .nav-item {
       position: relative;
       flex: 1;
@@ -725,7 +1034,13 @@
       border-radius: 999px;
     }
     .nav-item.active { color: #60A5FA; }
-    .nav-icon-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+
+    .nav-icon-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
     .nav-badge {
       position: absolute;
       top: -5px;
@@ -743,6 +1058,7 @@
       justify-content: center;
     }
 
+    /* Messages & Profile Card */
     .msg-item {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -769,7 +1085,13 @@
       color: var(--text-muted);
     }
 
-    .profile-row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .profile-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
     .profile-avatar-btn {
       position: relative;
       width: 68px;
@@ -786,8 +1108,13 @@
       color: var(--text-muted);
       padding: 0;
     }
-    .profile-avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
+    .profile-avatar-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
 
+    /* Bottom Sheet Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -810,11 +1137,24 @@
       padding: 16px 16px calc(20px + var(--safe-bottom));
       animation: slideUp 180ms ease-out;
     }
-    .sheet-handle { width: 42px; height: 4px; border-radius: 99px; background: var(--border); margin: 0 auto 12px; }
+
+    .sheet-handle {
+      width: 42px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--border);
+      margin: 0 auto 12px;
+    }
+
     .sheet-title { font-size: 18px; font-weight: 800; margin: 0 0 4px; }
     .sheet-sub { font-size: 13.5px; color: var(--text-muted); margin: 0 0 14px; }
 
-    .reason-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .reason-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
     .reason-btn {
       padding: 13px 10px;
       border-radius: 12px;
@@ -826,10 +1166,26 @@
       cursor: pointer;
       text-align: center;
     }
-    .reason-btn.selected { border-color: var(--danger); background: var(--danger-soft); color: #FECACA; }
+    .reason-btn.selected {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: #FECACA;
+    }
 
-    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-    .field-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin: 11px 0 5px; }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 11px 0 5px;
+    }
+
     .text-input, .select-input {
       width: 100%;
       background: var(--bg);
@@ -842,7 +1198,11 @@
     }
     .text-input:focus, .select-input:focus { border-color: var(--blue); }
 
-    .sheet-footer { margin-top: 15px; display: flex; gap: 8px; }
+    .sheet-footer {
+      margin-top: 15px;
+      display: flex;
+      gap: 8px;
+    }
     .btn {
       flex: 1;
       padding: 12px 14px;
@@ -869,10 +1229,20 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .lang-opt.active { background: rgba(37, 99, 235, 0.24); border-color: var(--blue); color: #DBEAFE; }
+    .lang-opt.active {
+      background: rgba(37, 99, 235, 0.24);
+      border-color: var(--blue);
+      color: #DBEAFE;
+    }
 
-    .empty-state { text-align: center; padding: 36px 16px; color: var(--text-muted); font-size: 14px; }
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
 
+    /* 5-Second Undo Toast */
     .toast {
       position: fixed;
       left: 50%;
@@ -895,7 +1265,11 @@
       max-width: 92vw;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
     .toast-undo-btn {
       background: var(--blue);
       color: #FFFFFF;
@@ -957,6 +1331,7 @@
 
   <main id="appMain"></main>
 
+  <!-- Floating Auto-Hide Pill Bottom Navigation -->
   <div class="bottom-nav-wrap">
     <nav id="bottomNav" class="bottom-nav" aria-label="Primary navigation">
       <button class="nav-item pressable" data-tab="home">
@@ -1004,6 +1379,7 @@
     </nav>
   </div>
 
+  <!-- Missed Delivery Bottom Sheet -->
   <div id="missedModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -1019,6 +1395,7 @@
     </div>
   </div>
 
+  <!-- Add / Edit Client Bottom Sheet -->
   <div id="clientModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -1092,6 +1469,7 @@
     </div>
   </div>
 
+  <!-- Finish Tour Modal -->
   <div id="finishModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -1107,6 +1485,7 @@
     </div>
   </div>
 
+  <!-- Place New Client Modal -->
   <div id="placeModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -1121,6 +1500,7 @@
     </div>
   </div>
 
+  <!-- Toast with optional 5-second Undo -->
   <div id="toast" class="toast">
     <span id="toastText"></span>
     <button id="toastUndoBtn" class="toast-undo-btn pressable" style="display:none;">UNDO</button>
@@ -1216,6 +1596,17 @@
           wakeOff: 'Screen Wake Lock OFF',
           wakeUnsupported: 'Wake Lock not supported on this browser',
           mairieNotice: (n) => `Mairie: ${n} instead of 18`,
+          tourDoneTitle: 'Tour Completed',
+          tourDoneAt: (hhmm) => `Finished at ${hhmm}`,
+          tourDoneStats: (del, miss) => `${del} delivered · ${miss} missed`,
+          viewRouteBtn: 'View Route',
+          postponed: 'Postponed',
+          assignedOnDay: (d) => `On ${d} Route`,
+          magSwipeLeft: 'Postpone / Hide',
+          magSwipeRight: (d) => `Add to ${d}`,
+          magSwipeHint: 'Swipe left to postpone & hide · Swipe right to add to today’s route',
+          batchPostponed: (b) => `${b} postponed (hidden from route)`,
+          batchAssignedToday: (b, d) => `${b} added to ${d}’s route`,
           queueInfo: (n) => (n > 0 ? `${n} offline action(s) waiting to sync.` : 'All changes synced.'),
         },
         fr: {
@@ -1303,6 +1694,17 @@
           wakeOff: 'Écran maintenu allumé DÉSACTIVÉ',
           wakeUnsupported: 'Wake Lock non pris en charge par ce navigateur',
           mairieNotice: (n) => `Mairie : ${n} au lieu de 18`,
+          tourDoneTitle: 'Tournée terminée',
+          tourDoneAt: (hhmm) => `Terminée à ${hhmm}`,
+          tourDoneStats: (del, miss) => `${del} livrés · ${miss} manqué(s)`,
+          viewRouteBtn: 'Voir la tournée',
+          postponed: 'Reporté',
+          assignedOnDay: (d) => `Sur tournée ${d}`,
+          magSwipeLeft: 'Reporter / Masquer',
+          magSwipeRight: (d) => `Ajouter à ${d}`,
+          magSwipeHint: 'Glisser à gauche : reporter & masquer · À droite : ajouter à aujourd’hui',
+          batchPostponed: (b) => `${b} reporté (masqué de la tournée)`,
+          batchAssignedToday: (b, d) => `${b} ajouté à la tournée de ${d}`,
           queueInfo: (n) => (n > 0 ? `${n} action(s) hors ligne en attente.` : 'Tout est synchronisé.'),
         },
       };
@@ -1326,6 +1728,7 @@
         CACHE: 'tb_cache_v1',
         QUEUE: 'tb_offline_queue_v1',
         MISSED_TODAY: 'tb_missed_today_v1',
+        FINISHED_TODAY: 'tb_finished_today_v1',
         SEEN_MSGS: 'tb_seen_messages_v1',
         LAST_SYNC: 'tb_last_sync_v1',
         PROFILE: 'tb_courier_profile_v1',
@@ -1345,7 +1748,6 @@
             magazines: '',
             mag_day: '',
             days: 'LMMJVSD',
-            monde_days: '',
             door_code: '',
             note: 'From email',
             status: 'New',
@@ -1362,8 +1764,7 @@
             monde_qty: 1,
             magazines: 'TV7:1, Telecable:1',
             mag_day: 'Mon',
-            days: 'LMMJVS',
-            monde_days: 'LMMJVSD',
+            days: 'LMMJVSD',
             door_code: '1315',
             note: 'Brasserie fenêtre',
             status: 'Active',
@@ -1381,7 +1782,6 @@
             magazines: '',
             mag_day: '',
             days: 'LMMJV',
-            monde_days: 'LMMJV',
             door_code: '4480B',
             note: 'Accueil rez-de-chaussée',
             status: 'Active',
@@ -1399,7 +1799,6 @@
             magazines: 'Paris Match:1, Elle:1',
             mag_day: 'Thu',
             days: 'LMMJVSD',
-            monde_days: '',
             door_code: '',
             note: 'Boîte à gauche de la vitrine',
             status: 'Active',
@@ -1417,7 +1816,6 @@
             magazines: 'Le Point:2, Marianne:1, Maxi:1',
             mag_day: 'Thu',
             days: 'LMMJV',
-            monde_days: 'MMJVSD',
             door_code: '9021*',
             note: 'Cour intérieure',
             status: 'Active',
@@ -1436,8 +1834,8 @@
           },
         ],
         magStatus: [
-          { week_start: getMondayIso(), batch: 'Monday Magazines', status: 'Pending', delivered_date: '' },
-          { week_start: getMondayIso(), batch: 'Thursday Magazines', status: 'Pending', delivered_date: '' },
+          { week_start: getMondayIso(), batch: 'Monday Magazines', status: 'Pending', delivered_date: '', assigned_day: '' },
+          { week_start: getMondayIso(), batch: 'Thursday Magazines', status: 'Pending', delivered_date: '', assigned_day: '' },
         ],
       };
 
@@ -1460,6 +1858,7 @@
         magStatus: [],
         mairieCount: null,
         missedToday: loadMissedToday(),
+        finishedToday: loadFinishedToday(),
         queue: loadJson(LS.QUEUE, []),
         syncing: false,
         modalClient: null,
@@ -1471,6 +1870,9 @@
       const t = () => I18N[state.lang] || I18N.en;
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
+      /* ======================================================================
+       * HELPERS
+       * ==================================================================== */
       function loadJson(key, fallback) {
         try {
           const raw = localStorage.getItem(key);
@@ -1515,8 +1917,24 @@
         );
       }
 
+      function loadFinishedToday() {
+        const saved = loadJson(LS.FINISHED_TODAY, null);
+        if (saved && saved.date === todayIso()) return saved;
+        return null;
+      }
+
+      function saveFinishedToday() {
+        if (state.finishedToday) {
+          localStorage.setItem(LS.FINISHED_TODAY, JSON.stringify(state.finishedToday));
+        } else {
+          localStorage.removeItem(LS.FINISHED_TODAY);
+        }
+      }
+
       function formatHHMM(date) {
-        return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+        const h = String(date.getHours()).padStart(2, '0');
+        const m = String(date.getMinutes()).padStart(2, '0');
+        return `${h}:${m}`;
       }
 
       function messageKey(m) {
@@ -1533,7 +1951,8 @@
       }
 
       function markAllMessagesSeen() {
-        localStorage.setItem(LS.SEEN_MSGS, JSON.stringify(state.messages.map(messageKey)));
+        const keys = state.messages.map(messageKey);
+        localStorage.setItem(LS.SEEN_MSGS, JSON.stringify(keys));
       }
 
       function formatMessageDisplay(m) {
@@ -1575,6 +1994,9 @@
           .replace(/[\u0300-\u036f]/g, '');
       }
 
+      /* ======================================================================
+       * TOAST WITH 5-SECOND UNDO SUPPORT
+       * ==================================================================== */
       let toastTimer = null;
       let pendingUndoCommit = null;
       let pendingUndoRollback = null;
@@ -1628,6 +2050,9 @@
 
       window.addEventListener('beforeunload', flushPendingUndo);
 
+      /* ======================================================================
+       * SCREEN WAKE LOCK API
+       * ==================================================================== */
       let wakeLockSentinel = null;
 
       async function toggleWakeLock() {
@@ -1668,6 +2093,9 @@
         }
       });
 
+      /* ======================================================================
+       * FLOATING NAV AUTO-HIDE ON SCROLL
+       * ==================================================================== */
       let lastScrollY = window.scrollY;
       let scrollTicking = false;
 
@@ -1680,8 +2108,11 @@
             const nav = document.getElementById('bottomNav');
             const y = window.scrollY;
             const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
-            if (y < 40 || atBottom || y < lastScrollY - 8) nav.classList.remove('nav-hidden');
-            else if (y > lastScrollY + 18) nav.classList.add('nav-hidden');
+            if (y < 40 || atBottom || y < lastScrollY - 8) {
+              nav.classList.remove('nav-hidden');
+            } else if (y > lastScrollY + 18) {
+              nav.classList.add('nav-hidden');
+            }
             lastScrollY = y;
             scrollTicking = false;
           });
@@ -1689,6 +2120,9 @@
         { passive: true }
       );
 
+      /* ======================================================================
+       * PUBLICATIONS & PARSERS
+       * ==================================================================== */
       function parseDaysMask(daysStr) {
         const raw = String(daysStr || 'LMMJVSD').trim();
         if (!raw) return [true, true, true, true, true, true, true];
@@ -1756,12 +2190,42 @@
         return parseDaysMask(mDays || client.days)[dayIdx];
       }
 
+      function getMagBatchRow(dayKey) {
+        const keyLower = dayKey.toLowerCase();
+        const matches = state.magStatus.filter((m) => String(m.batch || '').toLowerCase().includes(keyLower));
+        if (!matches.length) return null;
+        const active = matches.find((m) => m.status === 'Postponed' || m.status === 'Pending');
+        return active || matches[matches.length - 1];
+      }
+
+      function isMagBatchActiveOnDay(dayKey, dayIdx) {
+        const batchRow = getMagBatchRow(dayKey);
+        const targetShort = I18N.en.daysShort[dayIdx].toLowerCase();
+        if (batchRow) {
+          if (batchRow.status === 'Postponed') return false;
+          if (batchRow.assigned_day && String(batchRow.assigned_day).trim()) {
+            return String(batchRow.assigned_day).trim().toLowerCase() === targetShort;
+          }
+        }
+        return targetShort === dayKey.toLowerCase();
+      }
+
       function isMagActiveOnDay(client, dayIdx, batchFilter = null) {
         if (parseMagazines(client.magazines).length === 0) return false;
         const rawMagDay = String(client.mag_day || '').trim().toLowerCase();
-        if (batchFilter) return rawMagDay.includes(batchFilter.toLowerCase());
-        if (!rawMagDay) return parseDaysMask(client.days)[dayIdx];
-        const dayKey = I18N.en.daysShort[dayIdx].toLowerCase();
+        if (batchFilter) {
+          return rawMagDay.includes(batchFilter.toLowerCase());
+        }
+        if (!rawMagDay) {
+          return parseDaysMask(client.days)[dayIdx];
+        }
+        const matchedKeys = [];
+        if (rawMagDay.includes('mon')) matchedKeys.push('Mon');
+        if (rawMagDay.includes('thu')) matchedKeys.push('Thu');
+        if (matchedKeys.length) {
+          return matchedKeys.some((k) => isMagBatchActiveOnDay(k, dayIdx));
+        }
+        const dayKey = I18N.en.daysShort[dayIdx].toLowerCase(); // 'mon'..'sun'
         return rawMagDay.includes(dayKey);
       }
 
@@ -1822,6 +2286,9 @@
         return s.startsWith('#') ? s : '#' + s;
       }
 
+      /* ======================================================================
+       * NETWORK & OFFLINE QUEUE
+       * ==================================================================== */
       async function apiPost(payload) {
         if (!state.apiUrl) return { ok: true, demo: true };
         if (!navigator.onLine) {
@@ -1933,6 +2400,9 @@
         }
       }
 
+      /* ======================================================================
+       * DATA QUERIES & BAG COUNTS
+       * ==================================================================== */
       function getClientsForDay(dayIdx) {
         return state.clients
           .filter((c) => c.status === 'Active')
@@ -2003,6 +2473,9 @@
         return rows;
       }
 
+      /* ======================================================================
+       * TAB NAVIGATION + ANDROID BACK BUTTON (history.pushState / popstate)
+       * ==================================================================== */
       function setTab(tab, opts = {}, fromPopState = false) {
         const changed = state.activeTab !== tab;
         state.activeTab = tab;
@@ -2026,6 +2499,7 @@
       }
 
       window.addEventListener('popstate', (e) => {
+        // Close any open modal first if possible
         const openModalEl = document.querySelector('.modal-backdrop.open');
         if (openModalEl) {
           openModalEl.classList.remove('open');
@@ -2038,6 +2512,9 @@
         }
       });
 
+      /* ======================================================================
+       * RENDERING
+       * ==================================================================== */
       function renderNavAndHeader() {
         updateSyncIndicators();
 
@@ -2065,7 +2542,7 @@
         msgBadge.style.display = unreadCount > 0 ? 'flex' : 'none';
         msgBadge.textContent = String(unreadCount);
 
-        const pendingMags = state.magStatus.filter((m) => m.status === 'Pending').length;
+        const pendingMags = state.magStatus.filter((m) => m.status !== 'Delivered').length;
         const magBadge = document.getElementById('navMagsBadge');
         magBadge.style.display = pendingMags > 0 ? 'flex' : 'none';
         magBadge.textContent = String(pendingMags);
@@ -2120,23 +2597,59 @@
 
         if (state.activeTab === 'settings') {
           const fileInp = document.getElementById('profilePhotoInput');
-          if (fileInp) fileInp.addEventListener('change', handleProfilePhotoPick);
+          if (fileInp) {
+            fileInp.addEventListener('change', handleProfilePhotoPick);
+          }
         }
       }
 
+      /* --- 1. CLEAN 2-CARD HOME VIEW --- */
       function renderHomeView(animate) {
         const todayIdx = getTodayIndex();
+        const cls = animate ? 'stagger-card' : '';
+        const doneInfo = state.finishedToday && state.finishedToday.date === todayIso() ? state.finishedToday : null;
+
+        if (doneInfo) {
+          return `
+            <div class="dash-grid">
+              <section class="dash-card dash-completed ${cls}" style="${animate ? 'animation-delay:0ms' : ''}">
+                <div class="dash-card-head">
+                  <span class="dash-card-title">${escapeHtml(t().daysFull[todayIdx])}</span>
+                  <span class="dash-card-meta">${escapeHtml(todayIso())}</span>
+                </div>
+                <div class="completed-badge-row">
+                  <div class="completed-check">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <div>
+                    <div class="completed-title">${escapeHtml(t().tourDoneTitle)}</div>
+                    <div class="completed-sub">${escapeHtml(t().tourDoneAt(doneInfo.finishedAt))}</div>
+                  </div>
+                </div>
+                <div class="hero-stats" style="margin-bottom:4px;">
+                  <span>${escapeHtml(t().tourDoneStats(doneInfo.deliveredStops, doneInfo.missedCount))}</span>
+                </div>
+                <button class="view-route-btn pressable" data-start-route="1">
+                  <span>${escapeHtml(t().viewRouteBtn)}</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+                </button>
+                <div class="last-synced">${escapeHtml(t().lastSynced(state.lastSynced))}</div>
+              </section>
+            </div>
+          `;
+        }
+
         const todayClients = getClientsForDay(todayIdx);
-        const bagRows = computeBagRows(todayClients, todayIdx);
+        const bagRows = computeBagRows(todayClients);
         const newClientsCount = getNewClients().length;
 
         const totalStops = todayClients.length;
         const missedCount = state.missedToday.length;
         const progressRatio = totalStops > 0 ? Math.max(0.08, Math.min(1, (totalStops - missedCount) / totalStops)) : 0;
-        const cls = animate ? 'stagger-card' : '';
 
         return `
           <div class="dash-grid">
+            <!-- Card 1: Start Today's Route -->
             <section class="dash-card dash-hero ${cls}" style="${animate ? 'animation-delay:0ms' : ''}">
               <div class="dash-card-head">
                 <span class="dash-card-title">${escapeHtml(t().startTodaysRoute)}</span>
@@ -2159,6 +2672,7 @@
               <div class="last-synced">${escapeHtml(t().lastSynced(state.lastSynced))}</div>
             </section>
 
+            <!-- Card 2: Morning Bag Count (Clean Vertical List) -->
             <section class="dash-card ${cls}" style="${animate ? 'animation-delay:45ms' : ''}">
               <div class="dash-card-head">
                 <span class="dash-card-title">${escapeHtml(t().morningBagCount)}</span>
@@ -2189,6 +2703,7 @@
         `;
       }
 
+      /* --- 2. ROUTE VIEW --- */
       function renderRouteView(animate) {
         const dayPillsHtml = t()
           .daysShort.map(
@@ -2284,7 +2799,6 @@
               }),
             ]
           : getClientPills(client, state.selectedDay, state.activeBatchFilter);
-
         const showHandle = isNewSection || state.reorderMode;
         const doorCode = cleanDoorCode(client.door_code);
         const isBiz = isBusinessName(client.name);
@@ -2341,29 +2855,59 @@
         `;
       }
 
+      /* --- 3. MAGAZINES VIEW --- */
+      function getLocalizedDayShort(enShort) {
+        const idx = I18N.en.daysShort.findIndex((d) => d.toLowerCase() === String(enShort || '').toLowerCase());
+        return idx >= 0 ? t().daysShort[idx] : enShort;
+      }
+
       function renderWalletCardHtml(b) {
         const dayKey = b.batch.toLowerCase().includes('thu') ? 'Thu' : 'Mon';
         const count = state.clients.filter(
           (c) => c.status === 'Active' && String(c.mag_day || '').toLowerCase().includes(dayKey.toLowerCase())
         ).length;
-        const isDone = b.status !== 'Pending';
+        const isDone = b.status === 'Delivered';
+        const isPostponed = b.status === 'Postponed';
+        const assignedDay = !isDone && !isPostponed && b.assigned_day ? String(b.assigned_day).trim() : '';
+        const todayShortLabel = t().daysShort[getTodayIndex()];
+
+        let statusText = t().pending;
+        let statusCls = '';
+        if (isDone) {
+          statusText = t().delivered;
+          statusCls = 'done';
+        } else if (isPostponed) {
+          statusText = t().postponed;
+          statusCls = 'postponed';
+        } else if (assignedDay) {
+          statusText = t().assignedOnDay(getLocalizedDayShort(assignedDay));
+          statusCls = 'assigned';
+        }
+
+        const cardCls = isDone ? 'delivered' : isPostponed ? 'postponed' : '';
 
         return `
-          <div class="wallet-card ${isDone ? 'delivered' : ''}">
-            <div class="wallet-top">
-              <div class="wallet-title">${escapeHtml(b.batch)}</div>
-              <span class="wallet-status ${isDone ? 'done' : ''}">${escapeHtml(isDone ? t().delivered : t().pending)}</span>
+          <div class="wallet-swipe-wrapper" data-mag-batch="${escapeHtml(b.batch)}" data-mag-week="${escapeHtml(b.week_start)}">
+            <div class="wallet-swipe-bg">
+              <span class="wallet-bg-right">→ ${escapeHtml(t().magSwipeRight(todayShortLabel))}</span>
+              <span class="wallet-bg-left">${escapeHtml(t().magSwipeLeft)} ✕</span>
             </div>
-            <div class="wallet-sub">
-              ${escapeHtml(t().batchClients(count))} · ${escapeHtml(b.week_start)}${b.delivered_date ? ' · ' + escapeHtml(b.delivered_date) : ''}
-            </div>
-            <div class="wallet-actions">
-              <button class="wallet-btn pressable" data-view-batch="${dayKey}">${escapeHtml(t().viewClients)}</button>
-              ${
-                !isDone
-                  ? `<button class="wallet-btn primary pressable" data-deliver-batch="${escapeHtml(b.batch)}" data-week="${escapeHtml(b.week_start)}">${escapeHtml(t().markDelivered)}</button>`
-                  : ''
-              }
+            <div class="wallet-card ${cardCls}" data-wallet-batch="${escapeHtml(b.batch)}" data-wallet-week="${escapeHtml(b.week_start)}">
+              <div class="wallet-top">
+                <div class="wallet-title">${escapeHtml(b.batch)}</div>
+                <span class="wallet-status ${statusCls}">${escapeHtml(statusText)}</span>
+              </div>
+              <div class="wallet-sub">
+                ${escapeHtml(t().batchClients(count))} · ${escapeHtml(b.week_start)}${b.delivered_date ? ' · ' + escapeHtml(b.delivered_date) : ''}
+              </div>
+              <div class="wallet-actions">
+                <button class="wallet-btn pressable" data-view-batch="${dayKey}">${escapeHtml(t().viewClients)}</button>
+                ${
+                  !isDone
+                    ? `<button class="wallet-btn primary pressable" data-deliver-batch="${escapeHtml(b.batch)}" data-week="${escapeHtml(b.week_start)}">${escapeHtml(t().markDelivered)}</button>`
+                    : ''
+                }
+              </div>
             </div>
           </div>
         `;
@@ -2375,7 +2919,8 @@
             <span>${escapeHtml(t().magsTitle)}</span>
             <span>${state.magStatus.length}</span>
           </div>
-          <p class="sheet-sub" style="margin-bottom:12px;">${escapeHtml(t().magsSub)}</p>
+          <p class="sheet-sub" style="margin-bottom:4px;">${escapeHtml(t().magsSub)}</p>
+          <p class="wallet-hint" style="margin-bottom:12px;">${escapeHtml(t().magSwipeHint)}</p>
           <div class="wallet-stack">
             ${
               state.magStatus.length
@@ -2386,6 +2931,7 @@
         `;
       }
 
+      /* --- 4. MESSAGES VIEW --- */
       function renderMessagesView() {
         const seenBefore = state.seenBeforeMessages || getSeenMessageSet();
         return `
@@ -2417,6 +2963,7 @@
         `;
       }
 
+      /* --- 5. SETTINGS VIEW + COURIER PROFILE CARD --- */
       function renderSettingsView() {
         const avatarInner = state.profile.photo
           ? `<img src="${state.profile.photo}" alt="Profile" />`
@@ -2424,6 +2971,7 @@
 
         return `
           <div class="dash-grid">
+            <!-- Courier Profile Card -->
             <section class="dash-card">
               <h2 class="sheet-title">${escapeHtml(t().profileTitle)}</h2>
               <p class="sheet-sub">${escapeHtml(t().profileSub)}</p>
@@ -2446,6 +2994,7 @@
               </div>
             </section>
 
+            <!-- App & Backend Settings -->
             <section class="dash-card">
               <h2 class="sheet-title">${escapeHtml(t().settingsTitle)}</h2>
               <p class="sheet-sub">${escapeHtml(t().settingsSub)}</p>
@@ -2495,26 +3044,90 @@
         reader.readAsDataURL(file);
       }
 
+      async function postponeMagBatch(batch, weekStart) {
+        const row = state.magStatus.find((m) => m.batch === batch && m.week_start === weekStart);
+        if (!row) return;
+        row.status = 'Postponed';
+        row.delivered_date = '';
+        row.assigned_day = '';
+        saveCache();
+        render(false);
+        showToast(t().batchPostponed(batch));
+        await apiPost({
+          action: 'updateMagStatus',
+          week_start: weekStart,
+          batch,
+          status: 'Postponed',
+          delivered_date: '',
+          assigned_day: '',
+        });
+      }
+
+      async function assignMagBatchToday(batch, weekStart) {
+        const row = state.magStatus.find((m) => m.batch === batch && m.week_start === weekStart);
+        if (!row) return;
+        const todayIdx = getTodayIndex();
+        const todayEnShort = I18N.en.daysShort[todayIdx];
+        const todayFullLabel = t().daysFull[todayIdx];
+        row.status = 'Pending';
+        row.delivered_date = '';
+        row.assigned_day = todayEnShort;
+        saveCache();
+        render(false);
+        showToast(t().batchAssignedToday(batch, todayFullLabel));
+        await apiPost({
+          action: 'updateMagStatus',
+          week_start: weekStart,
+          batch,
+          status: 'Pending',
+          delivered_date: '',
+          assigned_day: todayEnShort,
+        });
+      }
+
+      /* ======================================================================
+       * SWIPE LEFT / RIGHT FOR CLIENT CARDS & MAGAZINE WALLET CARDS
+       * ==================================================================== */
       let swipeState = null;
 
       document.addEventListener(
         'touchstart',
         (e) => {
           if (e.target.closest('.drag-handle') || e.target.closest('button') || e.target.closest('a')) return;
-          const card = e.target.closest('.client-card');
-          if (!card) return;
-          const touch = e.touches[0];
-          swipeState = {
-            card,
-            wrapper: card.closest('.swipe-wrapper'),
-            id: card.dataset.cardId,
-            startX: touch.clientX,
-            startY: touch.clientY,
-            dx: 0,
-            dy: 0,
-            locked: false,
-            cancelled: false,
-          };
+          const clientCard = e.target.closest('.client-card');
+          if (clientCard) {
+            const touch = e.touches[0];
+            swipeState = {
+              kind: 'client',
+              card: clientCard,
+              wrapper: clientCard.closest('.swipe-wrapper'),
+              id: clientCard.dataset.cardId,
+              startX: touch.clientX,
+              startY: touch.clientY,
+              dx: 0,
+              dy: 0,
+              locked: false,
+              cancelled: false,
+            };
+            return;
+          }
+          const walletCard = e.target.closest('.wallet-card');
+          if (walletCard) {
+            const touch = e.touches[0];
+            swipeState = {
+              kind: 'wallet',
+              card: walletCard,
+              wrapper: walletCard.closest('.wallet-swipe-wrapper'),
+              batch: walletCard.dataset.walletBatch,
+              week: walletCard.dataset.walletWeek,
+              startX: touch.clientX,
+              startY: touch.clientY,
+              dx: 0,
+              dy: 0,
+              locked: false,
+              cancelled: false,
+            };
+          }
         },
         { passive: true }
       );
@@ -2553,18 +3166,26 @@
 
       document.addEventListener('touchend', () => {
         if (!swipeState) return;
-        const { card, wrapper, id, dx, dy, locked, cancelled } = swipeState;
+        const { kind, card, wrapper, id, batch, week, dx, dy, locked, cancelled } = swipeState;
         card.style.transition = '';
         card.style.transform = '';
         if (wrapper) wrapper.classList.remove('swiping-left', 'swiping-right');
         swipeState = null;
 
         if (!cancelled && locked && Math.abs(dx) > Math.abs(dy) * 2) {
-          if (dx < -90) openMissedModal(id);
-          else if (dx > 90) openClientModal(id);
+          if (kind === 'client') {
+            if (dx < -90) openMissedModal(id);
+            else if (dx > 90) openClientModal(id);
+          } else if (kind === 'wallet') {
+            if (dx < -90) postponeMagBatch(batch, week);
+            else if (dx > 90) assignMagBatchToday(batch, week);
+          }
         }
       });
 
+      /* ======================================================================
+       * POINTER DRAG-AND-DROP (NEW CLIENTS & REORDER MODE)
+       * ==================================================================== */
       let dragState = null;
 
       document.addEventListener('pointerdown', (e) => {
@@ -2658,6 +3279,9 @@
         await apiPost({ action: 'saveOrder', updates });
       }
 
+      /* ======================================================================
+       * MODALS: MISSED, ADD/EDIT/STOP CLIENT, FINISH TOUR, PLACE NEW CLIENT
+       * ==================================================================== */
       function openModal(id) {
         document.getElementById(id).classList.add('open');
       }
@@ -2857,7 +3481,20 @@
           : '0 missed';
         const note = extra ? `${summary} | ${extra}` : summary;
 
+        const todayClients = getClientsForDay(getTodayIndex());
+        const totalStops = todayClients.length;
+        const missedCount = state.missedToday.length;
+        state.finishedToday = {
+          date: todayIso(),
+          finishedAt: formatHHMM(new Date()),
+          totalStops,
+          deliveredStops: Math.max(0, totalStops - missedCount),
+          missedCount,
+        };
+        saveFinishedToday();
+
         closeModal('finishModal');
+        setTab('home');
         showToast(t().tourLogged);
 
         await apiPost({
@@ -2889,6 +3526,9 @@
         openModal('placeModal');
       }
 
+      /* ======================================================================
+       * GLOBAL CLICK DELEGATION
+       * ==================================================================== */
       document.addEventListener('click', async (e) => {
         const navBtn = e.target.closest('.nav-item');
         if (navBtn) {
@@ -2934,6 +3574,7 @@
           if (row) {
             row.status = 'Delivered';
             row.delivered_date = todayIso();
+            row.assigned_day = '';
           }
           if (state.activeBatchFilter) state.activeBatchFilter = null;
           saveCache();
@@ -2945,6 +3586,7 @@
             batch,
             status: 'Delivered',
             delivered_date: todayIso(),
+            assigned_day: '',
           });
           return;
         }
@@ -3033,6 +3675,9 @@
       });
       window.addEventListener('offline', updateSyncIndicators);
 
+      /* ======================================================================
+       * BOOT
+       * ==================================================================== */
       try {
         history.replaceState({ tab: 'home', batchFilter: null }, '');
       } catch {}

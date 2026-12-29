@@ -279,6 +279,7 @@ const state = {
   riding: loadJson(LS.RIDING, { mapTurnsWithMe: false, spokenArrivals: false, autoAdvance: true }),
   selectedDay: getTodayIndex(),
   lastDateIso: todayIso(),
+  showDoneMissedList: false,
   search: '',
   pubFilter: 'all',
   activeBatchFilter: null,
@@ -1068,37 +1069,116 @@ function renderNoRouteView() {
   `;
 }
 
+function getTomorrowIso() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function renderBagListHtml(bagRows) {
+  const nonZero = bagRows.filter((r) => r.qty > 0);
+  if (!nonZero.length) {
+    return `<div style="font-size:13px;color:var(--text-muted);padding:6px 2px;">No publications scheduled.</div>`;
+  }
+  return nonZero
+    .map(
+      (r) => `
+        <div class="bag-row ${r.cls}">
+          <span class="bag-left">
+            <span class="bag-dot"></span>
+            <span class="bag-name">${escapeHtml(r.label)}</span>
+          </span>
+          <span class="bag-qty-box">${r.qty}</span>
+        </div>
+      `
+    )
+    .join('');
+}
+
 /* --- 1. HOME VIEW --- */
 function renderHomeView(animate) {
   const todayIdx = getTodayIndex();
   const cls = animate ? 'stagger-card' : '';
   const sess = state.routeSession;
+  const unreadCount = getUnreadMessagesCount();
+  const unreadBannerHtml =
+    unreadCount > 0
+      ? `<button class="unread-alert-banner pressable" type="button" data-open-messages="1">
+          <span>🔔 ${unreadCount} ${state.lang === 'fr' ? (unreadCount > 1 ? 'nouveaux messages' : 'nouveau message') : unreadCount > 1 ? 'new messages' : 'new message'}</span>
+          <span class="unread-cta">${state.lang === 'fr' ? 'Lire →' : 'Tap to read →'}</span>
+        </button>`
+      : '';
 
   if (sess && sess.finished_at) {
     const finHHMM = formatHHMM(new Date(sess.finished_at));
+    const durMs = sess.started_at ? Math.max(0, new Date(sess.finished_at).getTime() - new Date(sess.started_at).getTime()) : 0;
+    const durStr = formatDuration(durMs);
+    const missedLogs = getMissedClientsToday();
+    const missedCount = missedLogs.length || sess.stops_missed || 0;
+    const completedCount = sess.stops_completed || 0;
+
+    const tomorrowIdx = (todayIdx + 1) % 7;
+    const tomorrowIsoStr = getTomorrowIso();
+    const tomorrowClients = getClientsForDay(tomorrowIdx);
+    const tomorrowBags = computeBagRows(tomorrowClients, tomorrowIdx);
+    const tomorrowBagTotal = tomorrowBags.reduce((sum, r) => sum + (r.qty > 0 ? r.qty : 0), 0);
+    const newCount = getNewClients().length;
+    const hasTomorrowDispatch = state.messages.some((m) => String(m.msg_date || '') === tomorrowIsoStr);
+
+    const missedInlineHtml =
+      state.showDoneMissedList && missedLogs.length
+        ? `<div class="done-missed-list">
+            ${missedLogs
+              .map((m) => {
+                const c = state.clients.find((x) => x.id === m.client_id);
+                return `<div class="done-missed-item"><strong>${escapeHtml(c ? formatAddress(c) : '')}</strong> · ${escapeHtml(c ? c.name : '')} <span style="color:#FCA5A5;">(${escapeHtml(m.reason || m.issue_type)})</span></div>`;
+              })
+              .join('')}
+          </div>`
+        : '';
+
     return `
       <div class="dash-grid">
+        ${unreadBannerHtml}
         <section class="dash-card dash-completed ${cls}">
           <div class="dash-card-head">
             <span class="dash-card-title">${escapeHtml(t().daysFull[todayIdx])}</span>
-            <span class="dash-card-meta">${escapeHtml(todayIso())}</span>
+            <button id="reopenSessionBtn" class="reopen-btn pressable" type="button">Re-open</button>
           </div>
           <div class="completed-badge-row">
             <div class="completed-check">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
             <div>
-              <div class="completed-title">${escapeHtml(t().tourDoneTitle)}</div>
-              <div class="completed-sub">${escapeHtml(t().tourDoneAt(finHHMM))}</div>
+              <div class="completed-title">Route Complete</div>
+              <div class="completed-sub">${escapeHtml(t().tourDoneAt(finHHMM))} · Duration ${durStr}</div>
             </div>
           </div>
-          <div class="hero-stats" style="margin-bottom:4px;">
-            <span>${escapeHtml(t().tourDoneStats(sess.stops_completed || 0, sess.stops_missed || 0))}</span>
+          <div class="done-stats-row">
+            <span class="done-stat-pill">${completedCount} completed</span>
+            <button id="toggleDoneMissedBtn" class="done-stat-pill ${missedCount > 0 ? 'has-missed pressable' : ''}" type="button" ${missedCount === 0 ? 'disabled' : ''}>
+              ${missedCount} missed${missedCount > 0 ? ' ▾' : ''}
+            </button>
           </div>
-          <button class="view-route-btn pressable" data-open-clients="1">
-            <span>${escapeHtml(t().viewRouteBtn)}</span>
-          </button>
+          ${missedInlineHtml}
           <div class="last-synced">${escapeHtml(t().lastSynced(state.lastSyncedHHMM))}</div>
+        </section>
+
+        <section class="dash-card ${cls}" style="${animate ? 'animation-delay:45ms' : ''}">
+          <div class="dash-card-head">
+            <span class="dash-card-title">Tomorrow's Preview</span>
+            <span class="preview-status-pill ${hasTomorrowDispatch ? 'updated' : 'base'}">${hasTomorrowDispatch ? 'Updated' : 'Base schedule'}</span>
+          </div>
+          <div class="hero-day" style="font-size:21px;margin-bottom:4px;">${escapeHtml(t().daysFull[tomorrowIdx])}</div>
+          <div class="hero-stats" style="margin-bottom:10px;">
+            <span>${escapeHtml(t().stopsCount(tomorrowClients.length))}</span>
+            <span>·</span>
+            <span>${tomorrowBagTotal} total</span>
+            ${newCount > 0 ? `<span>·</span><span style="color:#86EFAC;font-weight:700;">${escapeHtml(t().newClientsAlert(newCount))}</span>` : ''}
+          </div>
+          <div class="bag-list">
+            ${renderBagListHtml(tomorrowBags)}
+          </div>
         </section>
       </div>
     `;
@@ -1106,6 +1186,7 @@ function renderHomeView(animate) {
 
   const todayClients = getClientsForDay(todayIdx);
   const bagRows = computeBagRows(todayClients, todayIdx);
+  const bagTotal = bagRows.reduce((sum, r) => sum + (r.qty > 0 ? r.qty : 0), 0);
   const newCount = getNewClients().length;
   const totalStops = todayClients.length;
   const missedCount = getMissedClientsToday().length;
@@ -1116,14 +1197,6 @@ function renderHomeView(animate) {
   const elapsedStr = isRunning ? formatDuration(Date.now() - new Date(sess.started_at).getTime()) : '00:00:00';
   const baseline = (state.activeRoute && state.activeRoute.mairie_baseline) || 18;
   const mairieCount = state.activeRoute ? state.activeRoute.mairie_count : null;
-  const unreadCount = getUnreadMessagesCount();
-  const unreadBannerHtml =
-    unreadCount > 0
-      ? `<button class="unread-alert-banner pressable" type="button" data-open-messages="1">
-          <span>🔔 ${unreadCount} ${state.lang === 'fr' ? (unreadCount > 1 ? 'nouveaux messages' : 'nouveau message') : unreadCount > 1 ? 'new messages' : 'new message'}</span>
-          <span class="unread-cta">${state.lang === 'fr' ? 'Lire →' : 'Tap to read →'}</span>
-        </button>`
-      : '';
 
   return `
     <div class="dash-grid">
@@ -1160,7 +1233,7 @@ function renderHomeView(animate) {
       <section class="dash-card ${cls}" style="${animate ? 'animation-delay:45ms' : ''}">
         <div class="dash-card-head">
           <span class="dash-card-title">${escapeHtml(t().morningBagCount)}</span>
-          <span class="dash-card-meta">${escapeHtml(t().daysShort[todayIdx])}</span>
+          <span class="dash-card-meta">${bagTotal} total</span>
         </div>
         ${
           mairieCount !== null && mairieCount !== baseline
@@ -1168,19 +1241,7 @@ function renderHomeView(animate) {
             : ''
         }
         <div class="bag-list">
-          ${bagRows
-            .map(
-              (r) => `
-                <div class="bag-row ${r.cls} ${r.qty === 0 ? 'zero' : ''}">
-                  <span class="bag-left">
-                    <span class="bag-dot"></span>
-                    <span class="bag-name">${escapeHtml(r.label)}</span>
-                  </span>
-                  <span class="bag-qty-box ${r.qty === 0 ? 'zero' : ''}">${r.qty > 0 ? r.qty : '—'}</span>
-                </div>
-              `
-            )
-            .join('')}
+          ${renderBagListHtml(bagRows)}
         </div>
       </section>
     </div>
@@ -1811,6 +1872,17 @@ async function startOrResumeSession() {
     await mutateOrQueue({ type: 'upsertSession', payload: newSess });
   }
   setTab('navigate');
+}
+
+async function reopenCompletedSession() {
+  if (!state.routeSession) return;
+  const updated = { ...state.routeSession, finished_at: null };
+  state.routeSession = updated;
+  state.showDoneMissedList = false;
+  persistCurrentCache();
+  render(false);
+  showToast('Session re-opened');
+  await mutateOrQueue({ type: 'upsertSession', payload: updated });
 }
 
 async function resetActiveSession() {
@@ -2707,11 +2779,13 @@ document.addEventListener('visibilitychange', () => {
   if (state.wakeLockEnabled && !wakeLockSentinel) {
     acquireWakeLock();
   }
-  // Midnight rollover check: reset selectedDay & re-sync if date changed overnight
+  // Midnight rollover check: reset selectedDay & routeSession if date changed overnight
   const nowDate = todayIso();
   if (nowDate !== state.lastDateIso) {
     state.lastDateIso = nowDate;
     state.selectedDay = getTodayIndex();
+    state.routeSession = null;
+    state.showDoneMissedList = false;
     if (state.activeRouteId) loadActiveRoute(false, true);
     else render(false);
   }
@@ -2764,6 +2838,12 @@ document.addEventListener('click', async (e) => {
 
   // Navigate tab buttons
   if (e.target.id === 'resetTimerBtn') { await resetActiveSession(); return; }
+  if (e.target.id === 'reopenSessionBtn') { await reopenCompletedSession(); return; }
+  if (e.target.id === 'toggleDoneMissedBtn') {
+    state.showDoneMissedList = !state.showDoneMissedList;
+    render(false);
+    return;
+  }
   if (e.target.id === 'navPrevBldgBtn') { navCtrl.manualSelect(state.navActiveIdx - 1); return; }
   if (e.target.id === 'navNextBldgBtn') { navCtrl.manualSelect(state.navActiveIdx + 1); return; }
   if (e.target.id === 'navRecenterBtn') { navCtrl.recenter(); return; }

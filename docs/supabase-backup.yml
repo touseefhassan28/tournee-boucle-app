@@ -1,0 +1,33 @@
+name: Weekly Supabase Backup
+
+on:
+  schedule:
+    # Every Sunday at 03:00 UTC
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export core tables via Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          mkdir -p backup
+          for table in depots depot_members routes route_members route_sessions clients messages delivery_logs magazine_batches; do
+            curl -fsSL \
+              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              "$SUPABASE_URL/rest/v1/$table?select=*" \
+              -o "backup/${table}.json"
+          done
+          tar -czf "supabase-backup-$(date -u +%Y%m%d).tar.gz" backup/
+
+      - name: Upload encrypted/private workflow artifact (retained 30 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: supabase-backup-*.tar.gz
+          retention-days: 30

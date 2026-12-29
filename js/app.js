@@ -225,18 +225,26 @@ const I18N = {
 };
 
 const PUB_CATALOG = [
-  { key: 'er', label: "L'Est Républicain", cls: 'pub-er' },
-  { key: 'ici', label: 'ici Besançon', cls: 'pub-ici' },
-  { key: 'monde', label: 'Le Monde', cls: 'pub-monde' },
-  { key: 'Paris Match', label: 'Paris Match', cls: 'pub-pm' },
-  { key: 'Elle', label: 'Elle', cls: 'pub-elle' },
-  { key: 'TV7', label: 'TV7', cls: 'pub-tv7' },
-  { key: 'Télé Câble', label: 'Télé Câble', cls: 'pub-tele' },
-  { key: 'Maxi', label: 'Maxi', cls: 'pub-maxi' },
-  { key: 'Le Point', label: 'Le Point', cls: 'pub-point' },
-  { key: 'Marianne', label: 'Marianne', cls: 'pub-marianne' },
-  { key: 'Art et Décoration', label: 'Art et Décoration', cls: 'pub-art' },
+  { key: 'er', label: "L'Est Républicain", cls: 'pub-er', color: '#22D3EE' },
+  { key: 'ici', label: 'ici Besançon', cls: 'pub-ici', color: '#FB923C' },
+  { key: 'monde', label: 'Le Monde', cls: 'pub-monde', color: '#EC4899' },
+  { key: 'Paris Match', label: 'Paris Match', cls: 'pub-pm', color: '#FF2D55' },
+  { key: 'Elle', label: 'Elle', cls: 'pub-elle', color: '#E879F9' },
+  { key: 'TV7', label: 'TV7', cls: 'pub-tv7', color: '#3B82F6' },
+  { key: 'Télé Câble', label: 'Télé Câble', cls: 'pub-tele', color: '#FACC15' },
+  { key: 'Maxi', label: 'Maxi', cls: 'pub-maxi', color: '#22C55E' },
+  { key: 'Le Point', label: 'Le Point', cls: 'pub-point', color: '#A855F7' },
+  { key: 'Marianne', label: 'Marianne', cls: 'pub-marianne', color: '#F43F5E' },
+  { key: 'Art et Décoration', label: 'Art et Décoration', cls: 'pub-art', color: '#14B8A6' },
 ];
+
+const PUB_COLOR_BY_CLS = Object.fromEntries(PUB_CATALOG.map((p) => [p.cls, p.color]));
+
+function getPubColor(clsOrName) {
+  if (PUB_COLOR_BY_CLS[clsOrName]) return PUB_COLOR_BY_CLS[clsOrName];
+  const cls = getPubClass(clsOrName);
+  return PUB_COLOR_BY_CLS[cls] || '#64748B';
+}
 
 const LS = {
   LANG: 'tb_p2_lang',
@@ -554,7 +562,8 @@ function clientMatchesPubFilter(client, pubKey, dayIdx) {
 
 function renderPubPillHtml(label, qty, cls) {
   const multi = Number(qty) >= 2 ? 'multi' : '';
-  return `<span class="pub-pill ${cls}"><span class="pub-dot"></span><span>${escapeHtml(label)}</span><span class="pub-qty ${multi}">${qty}</span></span>`;
+  const color = getPubColor(cls || label);
+  return `<span class="pub-pill ${cls}" style="--pub-c:${color};"><span class="pub-dot"></span><span>${escapeHtml(label)}</span><span class="pub-qty ${multi}">${qty}</span></span>`;
 }
 
 /* ============================================================================
@@ -1129,7 +1138,7 @@ function renderBagListHtml(bagRows) {
   return nonZero
     .map(
       (r) => `
-        <div class="bag-row ${r.cls}">
+        <div class="bag-row ${r.cls}" style="--pub-c:${getPubColor(r.cls || r.label)};">
           <span class="bag-left">
             <span class="bag-dot"></span>
             <span class="bag-name">${escapeHtml(r.label)}</span>
@@ -1474,10 +1483,14 @@ function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
           const st = getClientTodayStatus(c.id);
           const log = getClientTodayLog(c.id);
           const pills = getClientPills(c, todayIdx, null);
+          const isBiz = BUSINESS_REGEX.test(normalizeStr(c.name));
+          const personSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
+          const buildingSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg>`;
           return `
             <div class="bldg-client-row">
               <div class="card-client-bar">
                 <span class="client-identity">
+                  <span class="client-icon">${isBiz ? buildingSvg : personSvg}</span>
                   <span class="client-name">${escapeHtml(c.name || '—')}</span>
                 </span>
                 ${st === 'missed' ? `<span class="missed-inline-pill">${escapeHtml((log && log.reason) || 'Not Delivered')}</span>` : ''}
@@ -2386,55 +2399,66 @@ function openStopsDrawer() {
   openModal('stopsDrawerModal');
 }
 
+function buildDirectionsUrl(g) {
+  if (g.lat != null && g.lng != null && Number.isFinite(Number(g.lat)) && Number.isFinite(Number(g.lng))) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${g.lat},${g.lng}`)}`;
+  }
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${formatAddress(g)} Besancon France`)}`;
+}
+
 function renderStopsDrawerContents() {
   const todayIdx = getTodayIndex();
-  const statusTabs = document.getElementById('stopsStatusTabs');
   const pubTabs = document.getElementById('stopsPubFilters');
   const listEl = document.getElementById('stopsDrawerList');
 
-  statusTabs.innerHTML = [
-    { k: 'todo', l: 'To do' },
-    { k: 'delivered', l: 'Delivered' },
-    { k: 'all', l: 'All' },
-  ]
-    .map((s) => `<button class="day-pill pressable ${state.stopsDrawerStatus === s.k ? 'active' : ''}" data-drawer-status="${s.k}">${s.l}</button>`)
-    .join('');
+  const allGroups = groupClientsByBuilding(getClientsForDay(todayIdx));
+  const missedGroupCount = allGroups.filter((g) => g.clients.some((c) => getClientTodayStatus(c.id) === 'missed')).length;
+  if (state.stopsDrawerPub === 'missed' && missedGroupCount === 0) {
+    state.stopsDrawerPub = 'all';
+  }
 
   pubTabs.innerHTML = [
-    `<button class="filter-pill pressable ${state.stopsDrawerPub === 'all' ? 'active' : ''}" data-drawer-pub="all">All</button>`,
-    `<button class="filter-pill pub-monde pressable ${state.stopsDrawerPub === 'monde' ? 'active' : ''}" data-drawer-pub="monde"><span class="pub-dot"></span><span>Le Monde</span></button>`,
-    `<button class="filter-pill pub-point pressable ${state.stopsDrawerPub === 'mags' ? 'active' : ''}" data-drawer-pub="mags"><span class="pub-dot"></span><span>Magazines</span></button>`,
+    `<button class="filter-pill pressable ${state.stopsDrawerPub === 'all' ? 'active' : ''}" data-drawer-pub="all" type="button">All</button>`,
+    `<button class="filter-pill pub-monde pressable ${state.stopsDrawerPub === 'monde' ? 'active' : ''}" data-drawer-pub="monde" type="button"><span class="pub-dot"></span><span>Le Monde</span></button>`,
+    `<button class="filter-pill pub-point pressable ${state.stopsDrawerPub === 'mags' ? 'active' : ''}" data-drawer-pub="mags" type="button"><span class="pub-dot"></span><span>Magazines</span></button>`,
+    missedGroupCount > 0
+      ? `<button class="filter-pill pill-missed pressable ${state.stopsDrawerPub === 'missed' ? 'active' : ''}" data-drawer-pub="missed" type="button"><span class="pub-dot"></span><span>Not Delivered (${missedGroupCount})</span></button>`
+      : '',
   ].join('');
 
-  const allGroups = groupClientsByBuilding(getClientsForDay(todayIdx));
   const q = state.stopsDrawerSearch.trim().toLowerCase();
 
   const filtered = allGroups
     .map((g, idx) => ({ g, idx }))
     .filter(({ g }) => {
-      if (state.stopsDrawerStatus === 'todo') return g.clients.some((c) => getClientTodayStatus(c.id) === 'todo');
-      if (state.stopsDrawerStatus === 'delivered') return g.clients.every((c) => getClientTodayStatus(c.id) === 'delivered');
-      return true;
+      if (state.stopsDrawerPub === 'missed') {
+        return g.clients.some((c) => getClientTodayStatus(c.id) === 'missed');
+      }
+      return g.clients.some((c) => clientMatchesPubFilter(c, state.stopsDrawerPub, todayIdx));
     })
-    .filter(({ g }) => g.clients.some((c) => clientMatchesPubFilter(c, state.stopsDrawerPub, todayIdx)))
     .filter(({ g }) => {
       if (!q) return true;
       return `${g.number} ${g.street} ${g.clients.map((c) => c.name).join(' ')}`.toLowerCase().includes(q);
     });
 
+  const dirSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
+
   listEl.innerHTML = filtered.length
     ? filtered
-        .map(
-          ({ g, idx }) => `
-            <div class="stops-drawer-item ${idx === state.navActiveIdx ? 'active' : ''}" data-jump-bldg="${idx}">
-              <div style="min-width:0;">
-                <strong>#${idx + 1} · ${escapeHtml(formatAddress(g))}</strong>
-                <div style="font-size:12.5px;color:var(--text-muted);">${escapeHtml(g.clients.map((c) => c.name).join(', '))}</div>
+        .map(({ g, idx }) => {
+          const isMissed = g.clients.some((c) => getClientTodayStatus(c.id) === 'missed');
+          const isActive = idx === state.navActiveIdx;
+          return `
+            <div class="stops-drawer-item ${isActive ? 'active' : ''} ${isMissed ? 'is-missed' : ''}" data-jump-bldg="${idx}">
+              <span class="stop-idx-badge">${idx + 1}</span>
+              <div class="stop-row-main">
+                <div class="stop-row-addr">${escapeHtml(formatAddress(g))}${isMissed ? '<span class="stop-missed-dot" title="Not Delivered"></span>' : ''}</div>
+                <div class="stop-row-clients">${escapeHtml(g.clients.map((c) => c.name).join(', '))}</div>
               </div>
-              <span style="font-size:12px;color:#93C5FD;font-weight:700;">Go →</span>
+              <a class="stop-maps-btn pressable" href="${buildDirectionsUrl(g)}" target="_blank" rel="noopener noreferrer" data-stop-maps="1" aria-label="Directions in Google Maps" title="Google Maps">${dirSvg}</a>
             </div>
-          `
-        )
+          `;
+        })
         .join('')
     : `<div class="empty-state" style="padding:18px;">No matching stops.</div>`;
 }
@@ -3055,10 +3079,9 @@ document.addEventListener('click', async (e) => {
   const missBtn = e.target.closest('[data-nav-missed]');
   if (missBtn) { openMissedModal(missBtn.dataset.navMissed); return; }
 
-  const drawerSt = e.target.closest('[data-drawer-status]');
-  if (drawerSt) { state.stopsDrawerStatus = drawerSt.dataset.drawerStatus; renderStopsDrawerContents(); return; }
   const drawerPub = e.target.closest('[data-drawer-pub]');
   if (drawerPub) { state.stopsDrawerPub = drawerPub.dataset.drawerPub; renderStopsDrawerContents(); return; }
+  if (e.target.closest('[data-stop-maps]')) { e.stopPropagation(); return; }
   const jumpBldg = e.target.closest('[data-jump-bldg]');
   if (jumpBldg) {
     closeModal('stopsDrawerModal');

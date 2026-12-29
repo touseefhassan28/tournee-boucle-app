@@ -6,6 +6,12 @@
  * Setup (Apps Script -> Project Settings -> Script Properties):
  *   SUPABASE_URL              = https://YOUR_PROJECT_REF.supabase.co
  *   SUPABASE_SERVICE_ROLE_KEY = sb_secret_... (or service_role JWT — NEVER commit!)
+ *
+ * Routing:
+ *   1. Matches `+slug` in the To / Delivered-To header against `routes.inbound_slug`
+ *   2. Falls back to matching `Tournée : <CODE>` in the email body against `routes.depot_tour_codes`
+ *
+ * Safely ignores Gmail auto-forwarding verification emails without errors.
  */
 
 const RELAY_CONFIG = {
@@ -46,7 +52,9 @@ function sbRequest_(method, path, payload) {
     },
     muteHttpExceptions: true,
   };
-  if (payload !== undefined) opts.payload = JSON.stringify(payload);
+  if (payload !== undefined) {
+    opts.payload = JSON.stringify(payload);
+  }
   const res = UrlFetchApp.fetch(url + '/rest/v1/' + path, opts);
   const code = res.getResponseCode();
   const text = res.getContentText() || '';
@@ -59,11 +67,14 @@ function sbRequest_(method, path, payload) {
 function isGmailForwardingVerification_(msg) {
   const from = String(msg.getFrom() || '').toLowerCase();
   const subj = String(msg.getSubject() || '').toLowerCase();
-  return (
+  if (
     from.indexOf('forwarding-noreply@google.com') !== -1 ||
     subj.indexOf('gmail forwarding confirmation') !== -1 ||
     subj.indexOf('confirmation de transfert gmail') !== -1
-  );
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function extractPlusSlug_(msg) {
@@ -77,7 +88,10 @@ function processInboundRelayEmails() {
   if (!threads.length) return;
 
   const routes = sbRequest_('get', 'routes?select=*') || [];
-  if (!routes.length) return;
+  if (!routes.length) {
+    Logger.log('No routes found in Supabase.');
+    return;
+  }
 
   threads.forEach((thread) => {
     const messages = thread.getMessages();
@@ -85,6 +99,8 @@ function processInboundRelayEmails() {
 
     messages.forEach((msg) => {
       if (!msg.isUnread()) return;
+
+      // Safely ignore Gmail forwarding verification emails (leave unread so owner can confirm)
       if (isGmailForwardingVerification_(msg)) {
         Logger.log('Ignoring Gmail forwarding confirmation email: ' + msg.getSubject());
         return;
@@ -94,18 +110,33 @@ function processInboundRelayEmails() {
       const bodyText = msg.getPlainBody() || stripHtml_(msg.getBody());
       const msgDate = Utilities.formatDate(msg.getDate(), RELAY_CONFIG.TIMEZONE, 'yyyy-MM-dd');
 
-      if (!/message\s+coiffe/i.test(subject) && !/tourn[ée]e\s*:/i.test(bodyText)) return;
+      if (!/message\s+coiffe/i.test(subject) && !/tourn[ée]e\s*:/i.test(bodyText)) {
+        Logger.log('Skipping non-depot email: ' + subject);
+        return;
+      }
 
       const slug = extractPlusSlug_(msg);
-      let targetRoute = slug ? routes.find((r) => String(r.inbound_slug || '').toLowerCase() === slug) || null : null;
+      let targetRoute = null;
 
+      // 1. Match by +alias slug
+      if (slug) {
+        targetRoute = routes.find((r) => String(r.inbound_slug || '').toLowerCase() === slug) || null;
+      }
+
+      // 2. Fallback: match by Tournée : header against route.depot_tour_codes
       if (!targetRoute) {
         const upperBody = bodyText.toUpperCase();
         targetRoute =
-          routes.find((r) => (Array.isArray(r.depot_tour_codes) ? r.depot_tour_codes : []).some((c) => c && upperBody.indexOf(String(c).toUpperCase()) !== -1)) ||
-          null;
+          routes.find((r) => {
+            const codes = Array.isArray(r.depot_tour_codes) ? r.depot_tour_codes : [];
+            return codes.some((code) => code && upperBody.indexOf(String(code).toUpperCase()) !== -1);
+          }) || null;
       }
-      if (!targetRoute) return;
+
+      if (!targetRoute) {
+        Logger.log('No matching route for email: ' + subject + ' (slug=' + slug + ')');
+        return;
+      }
 
       const summary = processDepotEmailForRoute_(targetRoute, bodyText, msgDate);
       Logger.log('Processed route ' + targetRoute.name + ': ' + JSON.stringify(summary));
@@ -113,13 +144,19 @@ function processInboundRelayEmails() {
       handledAny = true;
     });
 
-    if (handledAny) thread.markRead();
+    if (handledAny) {
+      thread.markRead();
+    }
   });
 }
 
 function processDepotEmailForRoute_(route, rawText, dateStr) {
-  const text = String(rawText || '').replace(/\r\n/g, '\n');
-  const tours = Array.isArray(route.depot_tour_codes) && route.depot_tour_codes.length ? route.depot_tour_codes : ['BESANCON CENTRE - BOUCLE', 'BESANCON BATTANT', 'BESANCON MAIRIE LISTE'];
+  const text = stripAutoLinks_(rawText);
+  const tours =
+    Array.isArray(route.depot_tour_codes) && route.depot_tour_codes.length
+      ? route.depot_tour_codes
+      : ['BESANCON CENTRE - BOUCLE', 'BESANCON BATTANT', 'BESANCON MAIRIE LISTE'];
+
   const existingClients = sbRequest_('get', 'clients?route_id=eq.' + encodeURIComponent(route.id) + '&select=*') || [];
   const tourSections = splitByTours_(text, tours);
 
@@ -129,7 +166,16 @@ function processDepotEmailForRoute_(route, rawText, dateStr) {
   let hasMairie = false;
   let mairieCount = 0;
 
-  const summary = { messagesLibres: 0, newSubs: 0, stops: 0, reactivated: 0, mondeUpdated: 0, mondeCleared: 0, mondeAdded: 0, mairieCount: null };
+  const summary = {
+    messagesLibres: 0,
+    newSubs: 0,
+    stops: 0,
+    reactivated: 0,
+    mondeUpdated: 0,
+    mondeCleared: 0,
+    mondeAdded: 0,
+    mairieCount: null,
+  };
 
   tourSections.forEach(({ tour, content }) => {
     const sec = parseTourSections_(content);
@@ -142,16 +188,30 @@ function processDepotEmailForRoute_(route, rawText, dateStr) {
       }
     }
 
+    // 1. Messages libres (deduplicated + translated FR -> EN)
     sec.messagesLibres.forEach((frLine) => {
       const k = normalizeKey_(frLine);
       if (!k || seenFree[k]) return;
       seenFree[k] = true;
       let enLine = frLine;
-      try { enLine = LanguageApp.translate(frLine, 'fr', 'en'); } catch (e) {}
-      sbRequest_('post', 'messages', { route_id: route.id, msg_date: dateStr, tour: tour, text_fr: frLine, text_en: enLine, pinned: true, type: 'info' });
+      try {
+        enLine = LanguageApp.translate(frLine, 'fr', 'en');
+      } catch (e) {
+        Logger.log('Translate failed: ' + e);
+      }
+      sbRequest_('post', 'messages', {
+        route_id: route.id,
+        msg_date: dateStr,
+        tour: tour,
+        text_fr: frLine,
+        text_en: enLine,
+        pinned: true,
+        type: 'info',
+      });
       summary.messagesLibres++;
     });
 
+    // 2. Stops -> status = 'stopped' (soft-delete, keep row)
     sec.stops.forEach((stop) => {
       const found = matchClient_(existingClients, stop);
       if (found) {
@@ -161,6 +221,7 @@ function processDepotEmailForRoute_(route, rawText, dateStr) {
       }
     });
 
+    // 3. Reactivations -> status = 'active' (or insert 'new' if missing)
     sec.reactivations.forEach((sub) => {
       const found = matchClient_(existingClients, sub);
       if (found) {
@@ -173,27 +234,37 @@ function processDepotEmailForRoute_(route, rawText, dateStr) {
       }
     });
 
+    // 4. New subscriptions -> insert 'new'
     sec.newSubs.forEach((sub) => {
-      if (insertNewClient_(route.id, sub, existingClients)) summary.newSubs++;
+      if (insertNewClient_(route.id, sub, existingClients)) {
+        summary.newSubs++;
+      }
     });
   });
 
+  // 5. Daily LE MONDE sync (with safety guard if no Distribution sur liste section)
   if (hasDist) {
     const matchedQty = {};
     const matchedDays = {};
+    const matchedSubIds = {};
     const unmatched = [];
+
     allMonde.forEach((entry) => {
       const found = matchClient_(existingClients, entry);
       if (found) {
         matchedQty[found.id] = (matchedQty[found.id] || 0) + entry.qty;
         if (entry.days) matchedDays[found.id] = entry.days;
-      } else unmatched.push(entry);
+        if (entry.subscriber_id && !found.subscriber_id) matchedSubIds[found.id] = entry.subscriber_id;
+      } else {
+        unmatched.push(entry);
+      }
     });
 
     existingClients.forEach((c) => {
       if (matchedQty[c.id] !== undefined) {
         const patch = { monde_qty: matchedQty[c.id] };
         if (!c.monde_days && matchedDays[c.id]) patch.monde_days = matchedDays[c.id];
+        if (!c.subscriber_id && matchedSubIds[c.id]) patch.subscriber_id = matchedSubIds[c.id];
         sbRequest_('patch', 'clients?id=eq.' + encodeURIComponent(c.id), patch);
         summary.mondeUpdated++;
       } else if (Number(c.monde_qty) > 0 && c.status !== 'stopped') {
@@ -204,39 +275,65 @@ function processDepotEmailForRoute_(route, rawText, dateStr) {
 
     unmatched.forEach((entry) => {
       sbRequest_('post', 'clients', {
-        route_id: route.id, sort_order: 0, street: entry.street, number: entry.number,
-        building_key: makeBuildingKey_(entry.street, entry.number), name: entry.name,
-        subscriber_id: entry.subscriber_id || null, er_qty: 0, monde_qty: entry.qty,
-        days: entry.days || 'MMJVSD', monde_days: entry.days || 'MMJVSD',
-        note: 'From email (Le Monde)', status: 'new',
+        route_id: route.id,
+        sort_order: 0,
+        street: entry.street,
+        number: entry.number,
+        building_key: makeBuildingKey_(entry.street, entry.number),
+        name: entry.name,
+        subscriber_id: entry.subscriber_id || null,
+        er_qty: 0,
+        monde_qty: entry.qty,
+        days: entry.days || 'MMJVSD',
+        monde_days: entry.days || 'MMJVSD',
+        note: 'From email (Le Monde)',
+        status: 'new',
       });
       summary.mondeAdded++;
     });
   }
 
+  // 6. Mairie count
   if (hasMairie) {
     summary.mairieCount = mairieCount;
     const baseline = Number(route.mairie_baseline) || 18;
     sbRequest_('patch', 'routes?id=eq.' + encodeURIComponent(route.id), { mairie_count: mairieCount });
     if (mairieCount !== baseline) {
       sbRequest_('post', 'messages', {
-        route_id: route.id, msg_date: dateStr, tour: 'BESANCON MAIRIE LISTE',
+        route_id: route.id,
+        msg_date: dateStr,
+        tour: 'BESANCON MAIRIE LISTE',
         text_en: 'Mairie: ' + mairieCount + ' instead of ' + baseline,
         text_fr: 'Mairie : ' + mairieCount + ' au lieu de ' + baseline,
-        pinned: true, type: 'mairie',
+        pinned: true,
+        type: 'mairie',
       });
     }
   }
+
   return summary;
 }
 
 function insertNewClient_(routeId, sub, existingClients) {
-  if (sub.subscriber_id && existingClients.some((c) => String(c.subscriber_id || '') === String(sub.subscriber_id) && c.status !== 'stopped')) return false;
+  if (
+    sub.subscriber_id &&
+    existingClients.some((c) => String(c.subscriber_id || '') === String(sub.subscriber_id) && c.status !== 'stopped')
+  ) {
+    return false;
+  }
   const inserted = sbRequest_('post', 'clients', {
-    route_id: routeId, sort_order: 0, street: sub.street, number: sub.number,
-    building_key: makeBuildingKey_(sub.street, sub.number), name: sub.name,
-    subscriber_id: sub.subscriber_id || null, er_qty: sub.er_qty, monde_qty: sub.monde_qty,
-    days: sub.days || 'LMMJVSD', note: sub.note || 'From email', status: 'new',
+    route_id: routeId,
+    sort_order: 0,
+    street: sub.street,
+    number: sub.number,
+    building_key: makeBuildingKey_(sub.street, sub.number),
+    name: sub.name,
+    subscriber_id: sub.subscriber_id || null,
+    er_qty: sub.er_qty,
+    monde_qty: sub.monde_qty,
+    days: sub.days || 'LMMJVSD',
+    note: sub.note || 'From email',
+    status: 'new',
   });
   if (Array.isArray(inserted) && inserted[0]) existingClients.push(inserted[0]);
   return true;
@@ -259,14 +356,20 @@ function matchClient_(clients, target) {
     });
     if (byAddr) return byAddr;
   }
-  if (tName) return clients.find((c) => normalizeKey_(c.name).replace(/^(m|mme|mle|mr)\s+/, '') === tName) || null;
+  if (tName) {
+    return clients.find((c) => normalizeKey_(c.name).replace(/^(m|mme|mle|mr)\s+/, '') === tName) || null;
+  }
   return null;
 }
 
+/* ============================================================================
+ * PARSING HELPERS (exact port from Phase 1 gas/Code.gs)
+ * ========================================================================== */
 function splitByTours_(text, tours) {
   const matches = [];
   tours.forEach((tour) => {
-    const m = new RegExp('Tourn[ée]e\\s*:\\s*' + escapeRegex_(tour), 'i').exec(text);
+    const regex = new RegExp('Tourn[ée]e\\s*:\\s*' + escapeRegex_(tour), 'i');
+    const m = regex.exec(text);
     if (m) matches.push({ tour: tour, idx: m.index + m[0].length });
     else {
       const idx = text.toUpperCase().indexOf(String(tour).toUpperCase());
@@ -275,28 +378,62 @@ function splitByTours_(text, tours) {
   });
   if (!matches.length) return [{ tour: tours[0], content: text }];
   matches.sort((a, b) => a.idx - b.idx);
-  return matches.map((m, i) => ({ tour: m.tour, content: text.slice(m.idx, i + 1 < matches.length ? matches[i + 1].idx : text.length) }));
+  return matches.map((m, i) => ({
+    tour: m.tour,
+    content: text.slice(m.idx, i + 1 < matches.length ? matches[i + 1].idx : text.length),
+  }));
 }
 
 function parseTourSections_(tourContent) {
-  const out = { messagesLibres: [], newSubs: [], stops: [], reactivations: [], hasDistributionSection: false, mondeEntries: [], mairieErCount: 0 };
+  const out = {
+    messagesLibres: [],
+    newSubs: [],
+    stops: [],
+    reactivations: [],
+    hasDistributionSection: false,
+    mondeEntries: [],
+    mairieErCount: 0,
+  };
   const lines = String(tourContent || '').split('\n');
   let mode = null;
   let buffer = [];
+
   function flush() {
-    if (!buffer.length || !mode || mode === 'ignore') { buffer = []; return; }
-    if (mode === 'libres') buffer.map((l) => l.trim()).filter((l) => l.length > 2 && !/^aucun/i.test(l) && !/^tourn[ée]e\s*:/i.test(l)).forEach((l) => out.messagesLibres.push(l));
-    else if (mode === 'distribution') { const d = parseDistributionSurListe_(buffer); out.mondeEntries.push(...d.mondeEntries); out.mairieErCount += d.mairieErCount; }
-    else { const r = parseSubscriberBlocks_(buffer); if (mode === 'new') out.newSubs.push(...r); else if (mode === 'stop') out.stops.push(...r); else if (mode === 'reactivate') out.reactivations.push(...r); }
+    if (!buffer.length || !mode || mode === 'ignore') {
+      buffer = [];
+      return;
+    }
+    if (mode === 'libres') {
+      buffer
+        .map((l) => l.trim())
+        .filter((l) => l.length > 2 && !/^aucun/i.test(l) && !/^tourn[ée]e\s*:/i.test(l))
+        .forEach((l) => out.messagesLibres.push(l));
+    } else if (mode === 'distribution') {
+      const dist = parseDistributionSurListe_(buffer);
+      out.mondeEntries.push(...dist.mondeEntries);
+      out.mairieErCount += dist.mairieErCount;
+    } else {
+      const recs = parseSubscriberBlocks_(buffer);
+      if (mode === 'new') out.newSubs.push(...recs);
+      else if (mode === 'stop') out.stops.push(...recs);
+      else if (mode === 'reactivate') out.reactivations.push(...recs);
+    }
     buffer = [];
   }
+
   lines.forEach((raw) => {
     const line = raw.trim();
-    if (/^Messages libres\b/i.test(line)) { flush(); mode = 'libres'; return; }
+    if (/^Messages libres\b/i.test(line)) {
+      flush();
+      mode = 'libres';
+      return;
+    }
     if (/^Messages du jour\b/i.test(line)) {
       flush();
-      if (/Distribution sur liste/i.test(line)) { out.hasDistributionSection = true; mode = 'distribution'; }
-      else if (/NOUVEL ABONNEMENT/i.test(line)) mode = 'new';
+      if (/Distribution sur liste/i.test(line)) {
+        out.hasDistributionSection = true;
+        mode = 'distribution';
+      } else if (/NOUVEL ABONNEMENT/i.test(line)) mode = 'new';
       else if (/NE PLUS SERVIR|Fin de l['’]abonnement|D[ée]but de suspension/i.test(line)) mode = 'stop';
       else if (/A RELIVRER/i.test(line)) mode = 'reactivate';
       else mode = 'ignore';
@@ -320,12 +457,23 @@ function parseDistributionSurListe_(lines) {
       continue;
     }
     if (/^LE MONDE\b/i.test(line)) {
-      const prev = i > 0 ? clean[i - 1] : '';
+      let prevIdx = i - 1;
+      while (prevIdx >= 0 && /^\d{5}\s+BESANCON(?:\s+CEDEX)?$/i.test(clean[prevIdx])) {
+        prevIdx--;
+      }
+      const prev = prevIdx >= 0 ? clean[prevIdx] : '';
       const qm = line.match(/(\d+)\s+EX\b/i);
       const dm = line.match(/\bEX\s+([LMMJVSD]{1,7})\b/i);
       const im = line.match(/\((\d+)\)\s*$/);
       const addr = parseInlineSubscriberLine_(prev);
-      mondeEntries.push({ subscriber_id: im ? im[1] : null, name: addr.name, number: addr.number, street: addr.street, qty: qm ? Number(qm[1]) || 1 : 1, days: dm ? dm[1].toUpperCase() : 'MMJVSD' });
+      mondeEntries.push({
+        subscriber_id: im ? im[1] : null,
+        name: addr.name,
+        number: addr.number,
+        street: addr.street,
+        qty: qm ? Number(qm[1]) || 1 : 1,
+        days: dm ? dm[1].toUpperCase() : 'MMJVSD',
+      });
     }
   }
   return { mondeEntries: mondeEntries, mairieErCount: mairieErCount };
@@ -333,7 +481,9 @@ function parseDistributionSurListe_(lines) {
 
 function parseInlineSubscriberLine_(line) {
   const withoutCity = String(line || '').replace(/\s+\d{5}\s+BESANCON(?:\s+CEDEX)?\s*$/i, '').trim();
-  const m = withoutCity.match(/^(.+?)\s+(\d+(?:\s+[A-Z])?)\s+((?:GRANDE\s+RUE|RUE|PLACE|AVENUE|AV\.?|BOULEVARD|BD\.?|IMPASSE|SQUARE|QUAI|COURS|CHEMIN|PASSAGE|FAUBOURG)\b.*)$/i);
+  const m = withoutCity.match(
+    /^(.+?)\s+(\d+(?:\s+[A-Z])?)\s+((?:GRANDE\s+RUE|RUE|PLACE|AVENUE|AV\.?|BOULEVARD|BD\.?|IMPASSE|SQUARE|QUAI|COURS|CHEMIN|PASSAGE|FAUBOURG)\b.*)$/i
+  );
   if (m) return { name: m[1].trim(), number: m[2].trim(), street: m[3].trim() };
   return { name: withoutCity, number: '', street: '' };
 }
@@ -348,16 +498,25 @@ function parseSubscriberBlocks_(lines) {
     const fm = line.match(/nombre d['’]exemplaire\s+(\d+)\s+Jours de livraison\s*:\s*([LMMJVSD]+)\s*\((\d+)\)/i);
     if (fm) {
       const qty = Number(fm[1]) || 1;
+      const days = fm[2].toUpperCase();
+      const subscriber_id = fm[3];
       const bodyLines = current.slice(0, -1);
       const pubLine = bodyLines.length ? bodyLines[bodyLines.length - 1] : '';
-      const withoutCity = bodyLines.slice(0, -1).filter((l) => !/^\d{5}\s+BESANCON/i.test(l));
+      const beforePub = bodyLines.slice(0, -1);
+      const withoutCity = beforePub.filter((l) => !/^\d{5}\s+BESANCON/i.test(l));
       const addrLine = withoutCity.length ? withoutCity[withoutCity.length - 1] : '';
+      const nameLines = withoutCity.slice(0, -1);
       const am = addrLine.match(/^(\d+(?:\s?[A-Z])?)\s+(.+)$/i);
       const isMonde = /LE MONDE/i.test(pubLine);
       records.push({
-        subscriber_id: fm[3], name: withoutCity.slice(0, -1).join(' - ').trim() || addrLine,
-        number: am ? am[1].trim() : '', street: am ? am[2].trim() : addrLine,
-        er_qty: isMonde ? 0 : qty, monde_qty: isMonde ? qty : 0, days: fm[2].toUpperCase(), note: 'From email',
+        subscriber_id: subscriber_id,
+        name: nameLines.join(' - ').trim() || addrLine,
+        number: am ? am[1].trim() : '',
+        street: am ? am[2].trim() : addrLine,
+        er_qty: isMonde ? 0 : qty,
+        monde_qty: isMonde ? qty : 0,
+        days: days,
+        note: 'From email',
       });
       current = [];
     }
@@ -365,7 +524,38 @@ function parseSubscriberBlocks_(lines) {
   return records;
 }
 
-function makeBuildingKey_(street, number) { return normalizeKey_(street) + '|' + normalizeKey_(number).replace(/\s+/g, ''); }
-function normalizeKey_(str) { return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
-function escapeRegex_(str) { return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-function stripHtml_(html) { return String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&'); }
+function makeBuildingKey_(street, number) {
+  return normalizeKey_(street) + '|' + normalizeKey_(number).replace(/\s+/g, '');
+}
+
+function normalizeKey_(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function escapeRegex_(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripAutoLinks_(rawText) {
+  return String(rawText || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/<(?:https?:\/\/|mailto:)[^>]*>/gi, '')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .filter((line) => line.length > 0 && !/^(?:https?:\/\/\S+|mailto:\S+)$/i.test(line))
+    .join('\n');
+}
+
+function stripHtml_(html) {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&');
+}

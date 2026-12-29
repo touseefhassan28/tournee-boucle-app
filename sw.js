@@ -1,9 +1,15 @@
-const CACHE_NAME = 'tournee-boucle-v8';
+const CACHE_NAME = 'tournee-phase2-v1';
 const APP_SHELL = [
   './',
   './index.html',
+  './styles.css',
+  './config.js',
   './manifest.json',
   './icons/icon.svg',
+  './js/db.js',
+  './js/email-parser.js',
+  './js/navigate.js',
+  './js/app.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -32,24 +38,25 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never intercept Google Apps Script API calls; the app handles offline data via localStorage
   if (
-    url.hostname.includes('script.google.com') ||
-    url.hostname.includes('script.googleusercontent.com')
+    url.hostname.includes('supabase.co') ||
+    url.hostname.includes('data.geopf.fr') ||
+    url.hostname.includes('openfreemap.org')
   ) {
     return;
   }
 
   if (url.origin !== self.location.origin) return;
 
-  const isNavigationOrHtml =
+  const isNavigationOrCode =
     request.mode === 'navigate' ||
     url.pathname === '/' ||
     url.pathname.endsWith('/') ||
-    url.pathname.endsWith('/index.html');
+    url.pathname.endsWith('/index.html') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css');
 
-  // Network-First for navigation / index.html so app updates apply immediately when online
-  if (isNavigationOrHtml) {
+  if (isNavigationOrCode) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME);
@@ -68,43 +75,30 @@ self.addEventListener('fetch', (event) => {
             (await cache.match('./index.html')) ||
             (await cache.match('./'));
           if (cached) return cached;
-          return new Response('Offline', {
-            status: 503,
-            headers: { 'Content-Type': 'text/plain' },
-          });
+          return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
         }
       })()
     );
     return;
   }
 
-  // Cache-First with background refresh for static assets (icons, manifest, etc.)
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);
-
       const networkPromise = fetch(request)
         .then((response) => {
-          if (response && response.ok) {
-            cache.put(request, response.clone());
-          }
+          if (response && response.ok) cache.put(request, response.clone());
           return response;
         })
         .catch(() => null);
-
       if (cached) {
         event.waitUntil(networkPromise);
         return cached;
       }
-
       const networkResponse = await networkPromise;
       if (networkResponse) return networkResponse;
-
-      return new Response('Offline', {
-        status: 503,
-        headers: { 'Content-Type': 'text/plain' },
-      });
+      return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
     })()
   );
 });

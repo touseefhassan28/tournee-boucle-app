@@ -1,7 +1,7 @@
 {
   "name": "Tournée Boucle",
   "short_name": "Tournée",
-  "description": "Offline-first daily newspaper and magazine delivery route app for Besançon Boucle.",
+  "description": "Offline-first daily newspaper and magazine delivery route app.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

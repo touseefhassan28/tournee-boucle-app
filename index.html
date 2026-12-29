@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#18191A" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Tournée Boucle</title>
@@ -51,6 +52,7 @@
 
   <main id="appMain"></main>
 
+  <!-- Floating Auto-Hide Pill Bottom Navigation (6 Tabs) -->
   <div id="bottomNavWrap" class="bottom-nav-wrap" style="display:none;">
     <nav id="bottomNav" class="bottom-nav" aria-label="Primary navigation">
       <button class="nav-item pressable" data-tab="home">
@@ -106,6 +108,7 @@
     </nav>
   </div>
 
+  <!-- Missed Delivery Bottom Sheet -->
   <div id="missedModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -121,11 +124,13 @@
     </div>
   </div>
 
+  <!-- Add / Edit Client Bottom Sheet -->
   <div id="clientModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
       <h2 id="clientModalTitle" class="sheet-title"></h2>
       <p id="clientModalSub" class="sheet-sub"></p>
+
       <div class="form-grid-2">
         <div>
           <label class="field-label" for="cNumber">Number</label>
@@ -136,12 +141,16 @@
           <input id="cDoorCode" class="text-input" type="text" placeholder="1315" />
         </div>
       </div>
+
       <label class="field-label" for="cStreet">Street</label>
       <input id="cStreet" class="text-input" type="text" placeholder="Grande Rue" />
+
       <label class="field-label" for="cName">Client Name</label>
       <input id="cName" class="text-input" type="text" placeholder="Marcot" />
+
       <label class="field-label" for="cNote">Note / Landmark</label>
       <input id="cNote" class="text-input" type="text" placeholder="Brasserie fenêtre" />
+
       <div class="form-grid-2">
         <div>
           <label class="field-label" for="cErQty">L'Est Républicain Qty</label>
@@ -152,6 +161,7 @@
           <input id="cMondeQty" class="text-input" type="number" min="0" value="0" />
         </div>
       </div>
+
       <div class="form-grid-2">
         <div>
           <label class="field-label" for="cDays">ER Days (LMMJVSD)</label>
@@ -162,8 +172,10 @@
           <input id="cMondeDays" class="text-input" type="text" placeholder="LMMJVSD (optional)" />
         </div>
       </div>
+
       <label class="field-label" for="cErEdition">ER Edition (optional)</label>
       <input id="cErEdition" class="text-input" type="text" placeholder="ici Besançon" />
+
       <div class="form-grid-2">
         <div>
           <label class="field-label" for="cMagazines">Magazines (Name:Qty)</label>
@@ -174,9 +186,11 @@
           <input id="cMagDay" class="text-input" type="text" placeholder="Mon,Thu" />
         </div>
       </div>
+
       <div id="stopClientWrap" style="margin-top:14px;display:none;">
         <button id="stopClientBtn" class="btn danger-outline pressable" style="width:100%;"></button>
       </div>
+
       <div class="sheet-footer">
         <button id="clientCancelBtn" class="btn pressable"></button>
         <button id="clientSaveBtn" class="btn primary pressable"></button>
@@ -184,6 +198,7 @@
     </div>
   </div>
 
+  <!-- Finish Tour Modal -->
   <div id="finishModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -199,6 +214,7 @@
     </div>
   </div>
 
+  <!-- Place New Client Modal -->
   <div id="placeModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -213,6 +229,7 @@
     </div>
   </div>
 
+  <!-- Navigate Stops Drawer Modal -->
   <div id="stopsDrawerModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -229,6 +246,7 @@
     </div>
   </div>
 
+  <!-- Paste Email Importer Modal -->
   <div id="pasteEmailModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -243,6 +261,7 @@
     </div>
   </div>
 
+  <!-- CSV Importer Modal -->
   <div id="csvImportModal" class="modal-backdrop">
     <div class="sheet">
       <div class="sheet-handle"></div>
@@ -262,6 +281,7 @@
     </div>
   </div>
 
+  <!-- Toast with optional 5-second Undo -->
   <div id="toast" class="toast">
     <span id="toastText"></span>
     <button id="toastUndoBtn" class="toast-undo-btn pressable" style="display:none;">UNDO</button>

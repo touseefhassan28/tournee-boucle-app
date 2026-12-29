@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tournee-phase2-v1';
+const CACHE_NAME = 'tournee-phase2-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -38,6 +38,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
+  // Never intercept Supabase API / Auth or Geocoding or live vector tiles
   if (
     url.hostname.includes('supabase.co') ||
     url.hostname.includes('data.geopf.fr') ||
@@ -56,6 +57,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.js') ||
     url.pathname.endsWith('.css');
 
+  // Network-First for HTML/CSS/JS so updates apply immediately when online
   if (isNavigationOrCode) {
     event.respondWith(
       (async () => {
@@ -75,30 +77,43 @@ self.addEventListener('fetch', (event) => {
             (await cache.match('./index.html')) ||
             (await cache.match('./'));
           if (cached) return cached;
-          return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+          return new Response('Offline', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain' },
+          });
         }
       })()
     );
     return;
   }
 
+  // Cache-First with background refresh for static assets (icons, manifest)
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);
+
       const networkPromise = fetch(request)
         .then((response) => {
-          if (response && response.ok) cache.put(request, response.clone());
+          if (response && response.ok) {
+            cache.put(request, response.clone());
+          }
           return response;
         })
         .catch(() => null);
+
       if (cached) {
         event.waitUntil(networkPromise);
         return cached;
       }
+
       const networkResponse = await networkPromise;
       if (networkResponse) return networkResponse;
-      return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+
+      return new Response('Offline', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain' },
+      });
     })()
   );
 });

@@ -1,0 +1,1291 @@
+import {
+  sb,
+  getCurrentSession,
+  signInWithMagicLink,
+  signInWithGoogle,
+  signOut,
+  claimPendingInvites,
+  createRouteRpc,
+  fetchUserRoutes,
+  fetchRouteMembers,
+  inviteRouteMember,
+  removeRouteMember,
+  syncRouteData,
+  loadRouteCache,
+  saveRouteCache,
+  loadOfflineQueue,
+  mutateOrQueue,
+  flushOfflineQueue,
+  geocodeAddress,
+  makeBuildingKey,
+  normalizeStr,
+  todayIso,
+  getMondayIso,
+  formatMagazinesForDb,
+  formatMagazinesToString,
+} from './db.js';
+import { parseAndApplyPastedEmail } from './email-parser.js';
+import { NavigateController, groupClientsByBuilding, computeRouteDistanceKm } from './navigate.js';
+
+const I18N = {
+  en: {
+    daysShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    daysFull: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    nav: { home: 'Home', navigate: 'Navigate', clients: 'Clients', mags: 'Mags', messages: 'Messages', settings: 'Settings' },
+    startTodaysRoute: "Start Today's Route",
+    startRouteBtn: 'Start Route',
+    resumeRouteBtn: 'Resume Navigation',
+    morningBagCount: 'Morning Bag Count',
+    lastSynced: (hhmm) => (hhmm ? `Last synced: ${hhmm}` : 'Not synced yet'),
+    stopsCount: (n) => `${n} stops`,
+    missedTodayMeta: (n) => (n === 0 ? '0 missed today' : `${n} missed today`),
+    newClientsAlert: (n) => `${n} new to place`,
+    searchPlaceholder: 'Search street, name, magazine...',
+    pending: 'Pending',
+    postponed: 'Postponed',
+    delivered: 'Delivered',
+    assignedOnDay: (d) => `On ${d} Route`,
+    viewClients: 'View Clients',
+    markDelivered: 'Mark Batch Delivered',
+    batchClients: (n) => `${n} magazine stops in route order`,
+    exitBatch: 'Show Full Route',
+    newClientsTitle: 'New Clients — Drag Into Route',
+    newClientsHint: 'Drag the handle into your route below, or tap Place.',
+    placeBtn: 'Place',
+    routeStops: 'Route Stops',
+    swipeMissed: 'Missed',
+    swipeEdit: 'Edit',
+    finishTour: 'Finish Tour',
+    finishCardSub: (n) => (n === 0 ? 'End of route · 0 missed today' : `End of route · ${n} missed today`),
+    missedTitle: 'Log Missed Delivery',
+    reasons: ["Door didn't open", 'Paper not received', 'Qty less', 'Other'],
+    noteOptional: 'Optional note',
+    notePlaceholder: 'e.g. Code 1315 failed',
+    cancel: 'Cancel',
+    saveMissed: 'Log Missed',
+    addClientTitle: 'Add New Client',
+    editClientTitle: 'Edit Client',
+    clientSub: 'Syncs to Supabase & geocodes address automatically',
+    markStopped: 'Mark Stopped (soft-delete for Delta Sync)',
+    saveClient: 'Save Client',
+    clientAdded: 'Client added',
+    clientUpdated: 'Client updated',
+    clientStopped: 'Client marked Stopped',
+    undone: 'Action undone',
+    undo: 'UNDO',
+    finishTitle: 'Finish Tour Summary',
+    finishZero: '0 missed deliveries today. Ready to finish tour?',
+    finishSome: (n) => `${n} missed delivery(ies) logged today:`,
+    finishNoteLabel: 'End-of-tour note (optional)',
+    confirmFinish: 'Finish Tour',
+    messagesTitle: 'Messages & Alerts',
+    messagesSub: 'Latest 50 messages for this route',
+    noMessages: 'No messages yet.',
+    magsTitle: 'Magazine Batches',
+    magsSub: 'Weekly Monday & Thursday magazine batches',
+    magSwipeLeft: 'Postpone / Hide',
+    magSwipeRight: (d) => `Add to ${d}`,
+    magSwipeHint: 'Swipe left to postpone & hide · Swipe right to add to today’s route',
+    batchPostponed: (b) => `${b} postponed (hidden from route)`,
+    batchAssignedToday: (b, d) => `${b} added to ${d}’s route`,
+    batchMarked: (b) => `${b} marked delivered`,
+    allMagsDelivered: 'No magazine batches yet.',
+    settingsTitle: 'Settings',
+    profileTitle: 'Courier Profile',
+    profileSub: 'Stored locally on your phone (works offline)',
+    profilePhotoHint: 'Tap photo to pick from gallery',
+    changePhoto: 'Change Photo',
+    deletePhoto: 'Delete Photo',
+    photoDeleted: 'Profile photo removed',
+    courierName: 'Your Name',
+    saveProfile: 'Save Profile',
+    profileSaved: 'Profile saved',
+    language: 'Language',
+    placeTitle: 'Place New Client',
+    placeSelectLabel: 'Insert directly after stop:',
+    placeTop: 'At the very top of the route',
+    confirmPlace: 'Save Position',
+    noStops: 'No active stops for this day / filter.',
+    synced: 'Synced with Supabase',
+    savedOffline: 'Saved offline — queued for sync',
+    syncFailed: 'Offline — showing cached data',
+    tourLogged: 'Tour Completed!',
+    missedLogged: 'Missed delivery logged',
+    deliveredLogged: 'Marked delivered',
+    orderSaved: 'Route position saved',
+    reorderOn: 'Reorder mode ON',
+    reorderOff: 'Reorder mode OFF',
+    wakeOn: 'Screen Wake Lock ON',
+    wakeOff: 'Screen Wake Lock OFF',
+    wakeUnsupported: 'Wake Lock not supported on this browser',
+    mairieNotice: (n, base) => `Mairie: ${n} instead of ${base}`,
+    tourDoneTitle: 'Tour Completed',
+    tourDoneAt: (hhmm) => `Finished at ${hhmm}`,
+    tourDoneStats: (del, miss) => `${del} delivered · ${miss} missed`,
+    viewRouteBtn: 'View Clients',
+    allFilter: 'All',
+  },
+  fr: {
+    daysShort: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+    daysFull: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
+    nav: { home: 'Accueil', navigate: 'Naviguer', clients: 'Clients', mags: 'Mags', messages: 'Messages', settings: 'Réglages' },
+    startTodaysRoute: 'Tournée du jour',
+    startRouteBtn: 'Démarrer la tournée',
+    resumeRouteBtn: 'Reprendre la navigation',
+    morningBagCount: 'Sac du matin',
+    lastSynced: (hhmm) => (hhmm ? `Dernière sync : ${hhmm}` : 'Pas encore synchronisé'),
+    stopsCount: (n) => `${n} arrêts`,
+    missedTodayMeta: (n) => (n === 0 ? '0 manqué aujourd’hui' : `${n} manqué(s) aujourd’hui`),
+    newClientsAlert: (n) => `${n} nouveau(x) à placer`,
+    searchPlaceholder: 'Chercher rue, nom, magazine...',
+    pending: 'En attente',
+    postponed: 'Reporté',
+    delivered: 'Livré',
+    assignedOnDay: (d) => `Sur tournée ${d}`,
+    viewClients: 'Voir clients',
+    markDelivered: 'Marquer livré',
+    batchClients: (n) => `${n} arrêts magazines dans l'ordre`,
+    exitBatch: 'Voir toute la tournée',
+    newClientsTitle: 'Nouveaux abonnés — Glisser dans la tournée',
+    newClientsHint: 'Glissez la poignée dans votre tournée, ou touchez Placer.',
+    placeBtn: 'Placer',
+    routeStops: 'Arrêts de la tournée',
+    swipeMissed: 'Manqué',
+    swipeEdit: 'Modifier',
+    finishTour: 'Terminer la tournée',
+    finishCardSub: (n) => (n === 0 ? 'Fin de tournée · 0 manqué' : `Fin de tournée · ${n} manqué(s)`),
+    missedTitle: 'Signaler un arrêt manqué',
+    reasons: ['Porte fermée', 'Journal non reçu', 'Quantité manquante', 'Autre'],
+    noteOptional: 'Note (optionnel)',
+    notePlaceholder: 'ex. Code 1315 ne fonctionne pas',
+    cancel: 'Annuler',
+    saveMissed: 'Enregistrer',
+    addClientTitle: 'Ajouter un abonné',
+    editClientTitle: 'Modifier l’abonné',
+    clientSub: 'Synchronisé avec Supabase & géocodage auto',
+    markStopped: 'Arrêter l’abonné (conservation Delta Sync)',
+    saveClient: 'Enregistrer',
+    clientAdded: 'Abonné ajouté',
+    clientUpdated: 'Abonné mis à jour',
+    clientStopped: 'Abonné marqué arrêté',
+    undone: 'Action annulée',
+    undo: 'ANNULER',
+    finishTitle: 'Résumé de fin de tournée',
+    finishZero: '0 arrêt manqué aujourd’hui. Terminer la tournée ?',
+    finishSome: (n) => `${n} arrêt(s) manqué(s) aujourd’hui :`,
+    finishNoteLabel: 'Note de fin de tournée (optionnel)',
+    confirmFinish: 'Valider fin de tournée',
+    messagesTitle: 'Messages & Alertes',
+    messagesSub: '50 derniers messages pour cette tournée',
+    noMessages: 'Aucun message pour le moment.',
+    magsTitle: 'Lots Magazines',
+    magsSub: 'Suivi hebdomadaire des magazines lundi & jeudi',
+    magSwipeLeft: 'Reporter / Masquer',
+    magSwipeRight: (d) => `Ajouter à ${d}`,
+    magSwipeHint: 'Glisser à gauche : reporter & masquer · À droite : ajouter à aujourd’hui',
+    batchPostponed: (b) => `${b} reporté (masqué de la tournée)`,
+    batchAssignedToday: (b, d) => `${b} ajouté à la tournée de ${d}`,
+    batchMarked: (b) => `${b} marqué livré`,
+    allMagsDelivered: 'Aucun lot magazine.',
+    settingsTitle: 'Réglages',
+    profileTitle: 'Profil Porteur',
+    profileSub: 'Stocké localement sur votre téléphone (hors ligne)',
+    profilePhotoHint: 'Touchez la photo pour choisir dans la galerie',
+    changePhoto: 'Changer la photo',
+    deletePhoto: 'Supprimer',
+    photoDeleted: 'Photo de profil supprimée',
+    courierName: 'Votre nom',
+    saveProfile: 'Enregistrer le profil',
+    profileSaved: 'Profil enregistré',
+    language: 'Langue',
+    placeTitle: 'Placer le nouvel abonné',
+    placeSelectLabel: 'Insérer juste après :',
+    placeTop: 'Tout en haut de la tournée',
+    confirmPlace: 'Enregistrer',
+    noStops: 'Aucun arrêt actif pour ce jour / filtre.',
+    synced: 'Synchronisé avec Supabase',
+    savedOffline: 'Enregistré hors ligne — en attente de sync',
+    syncFailed: 'Hors ligne — données en cache affichées',
+    tourLogged: 'Tournée terminée !',
+    missedLogged: 'Arrêt manqué enregistré',
+    deliveredLogged: 'Marqué livré',
+    orderSaved: 'Ordre enregistré',
+    reorderOn: 'Mode réorganisation ACTIVÉ',
+    reorderOff: 'Mode réorganisation DÉSACTIVÉ',
+    wakeOn: 'Écran maintenu allumé ACTIVÉ',
+    wakeOff: 'Écran maintenu allumé DÉSACTIVÉ',
+    wakeUnsupported: 'Wake Lock non pris en charge',
+    mairieNotice: (n, base) => `Mairie : ${n} au lieu de ${base}`,
+    tourDoneTitle: 'Tournée terminée',
+    tourDoneAt: (hhmm) => `Terminée à ${hhmm}`,
+    tourDoneStats: (del, miss) => `${del} livrés · ${miss} manqué(s)`,
+    viewRouteBtn: 'Voir les clients',
+    allFilter: 'Tous',
+  },
+};
+
+const PUB_CATALOG = [
+  { key: 'er', label: "L'Est Républicain", cls: 'pub-er' },
+  { key: 'ici', label: 'ici Besançon', cls: 'pub-ici' },
+  { key: 'monde', label: 'Le Monde', cls: 'pub-monde' },
+  { key: 'Paris Match', label: 'Paris Match', cls: 'pub-pm' },
+  { key: 'Elle', label: 'Elle', cls: 'pub-elle' },
+  { key: 'TV7', label: 'TV7', cls: 'pub-tv7' },
+  { key: 'Télé Câble', label: 'Télé Câble', cls: 'pub-tele' },
+  { key: 'Maxi', label: 'Maxi', cls: 'pub-maxi' },
+  { key: 'Le Point', label: 'Le Point', cls: 'pub-point' },
+  { key: 'Marianne', label: 'Marianne', cls: 'pub-marianne' },
+  { key: 'Art et Décoration', label: 'Art et Décoration', cls: 'pub-art' },
+];
+
+const LS = {
+  LANG: 'tb_p2_lang',
+  PROFILE: 'tb_p2_profile',
+  ACTIVE_ROUTE: 'tb_p2_active_route',
+  SEEN_MSGS: 'tb_p2_seen_msgs',
+  RIDING: 'tb_p2_riding_prefs',
+};
+
+const TAB_ORDER = ['home', 'navigate', 'clients', 'mags', 'messages', 'settings'];
+const BUSINESS_REGEX =
+  /\b(sarl|mairie|bibliotheque|mediatheque|hotel|ehpad|salon|cafe|bar|restaurant|brasserie|tribunal|lycee|college|credit|banque|bnp|cabinet|centre|rectorat|prefecture|gendarmerie|france bleu|universite|optic|radio|agence|residence|communaute|paroisse|syndicat|boulangerie|intermed|doubs|region|gbm|ville de|groupe|direction|orchestre|maison de|fournil|green man|locanda|best western|carpe diem|figaro|intranquille|alsacien|berthom|kilarney|chez marcel|foyer|atelier|office|bureau)\b/i;
+
+function loadJson(key, fallback) {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
+}
+
+const state = {
+  session: null, user: null, routes: [], activeRouteId: localStorage.getItem(LS.ACTIVE_ROUTE) || null,
+  activeRoute: null, routeMembers: [], clients: [], messages: [], magBatches: [], deliveryLogs: [],
+  routeSession: null, lastSyncedHHMM: '', activeTab: 'home', lang: localStorage.getItem(LS.LANG) || 'en',
+  profile: loadJson(LS.PROFILE, { name: '', photo: '' }),
+  riding: loadJson(LS.RIDING, { mapTurnsWithMe: false, spokenArrivals: false, autoAdvance: true }),
+  selectedDay: getTodayIndex(), search: '', pubFilter: 'all', activeBatchFilter: null,
+  reorderMode: false, wakeLockEnabled: false, syncing: false, navActiveIdx: 0,
+  navHud: { hasGps: false, mapUnavailable: false, distanceMeters: null, bearing: 0, styleKey: 'dark' },
+  stopsDrawerStatus: 'todo', stopsDrawerPub: 'all', stopsDrawerSearch: '',
+  modalClient: null, editingClientId: null, selectedReason: '', placeClientId: null, csvParsed: null,
+};
+
+const t = () => I18N[state.lang] || I18N.en;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+
+function getTodayIndex() { const g = new Date().getDay(); return g === 0 ? 6 : g - 1; }
+function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function formatHHMM(date) { return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; }
+function formatDuration(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  return `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+}
+function saveProfile() { localStorage.setItem(LS.PROFILE, JSON.stringify(state.profile)); }
+function saveRiding() { localStorage.setItem(LS.RIDING, JSON.stringify(state.riding)); }
+function persistCurrentCache() {
+  if (!state.activeRouteId) return;
+  const prev = loadRouteCache(state.activeRouteId) || {};
+  saveRouteCache(state.activeRouteId, { ...prev, route: state.activeRoute, clients: state.clients, messages: state.messages, magBatches: state.magBatches, deliveryLogs: state.deliveryLogs, session: state.routeSession });
+}
+
+let toastTimer = null;
+let pendingUndoCommit = null;
+let pendingUndoRollback = null;
+function flushPendingUndo() { if (pendingUndoCommit) { const fn = pendingUndoCommit; pendingUndoCommit = null; pendingUndoRollback = null; fn(); } }
+function showToast(msg, undoOpts = null) {
+  flushPendingUndo();
+  clearTimeout(toastTimer);
+  const el = document.getElementById('toast');
+  const txt = document.getElementById('toastText');
+  const btn = document.getElementById('toastUndoBtn');
+  txt.textContent = msg;
+  if (undoOpts) {
+    btn.style.display = 'inline-block';
+    btn.textContent = t().undo;
+    pendingUndoCommit = undoOpts.onCommit;
+    pendingUndoRollback = undoOpts.onUndo;
+    el.classList.add('show');
+    toastTimer = setTimeout(() => { el.classList.remove('show'); flushPendingUndo(); }, 5000);
+  } else {
+    btn.style.display = 'none';
+    el.classList.add('show');
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+}
+document.getElementById('toastUndoBtn').addEventListener('click', () => {
+  clearTimeout(toastTimer);
+  const rb = pendingUndoRollback;
+  pendingUndoCommit = null; pendingUndoRollback = null;
+  document.getElementById('toast').classList.remove('show');
+  if (rb) { rb(); showToast(t().undone); }
+});
+window.addEventListener('beforeunload', flushPendingUndo);
+
+function parseDaysMask(daysStr) {
+  const raw = String(daysStr || 'LMMJVSD').trim();
+  if (!raw) return [true, true, true, true, true, true, true];
+  const up = raw.toUpperCase();
+  if (/MA|ME|M1|M2/.test(up)) return [/L/.test(up), /MA|M1/.test(up), /ME|M2/.test(up), /J/.test(up), /V/.test(up), /S/.test(up), /D/.test(up)];
+  if (up.length === 7 && /^[LMMJVSD\-_. ]{7}$/.test(up)) return [up[0] === 'L', up[1] === 'M', up[2] === 'M', up[3] === 'J', up[4] === 'V', up[5] === 'S', up[6] === 'D'];
+  const mCount = (up.match(/M/g) || []).length;
+  return [up.includes('L'), mCount >= 1, mCount >= 2, up.includes('J'), up.includes('V'), up.includes('S'), up.includes('D')];
+}
+function getClientMagArray(client) { return Array.isArray(client.magazines) ? client.magazines : formatMagazinesForDb(client.magazines); }
+function canonicalPubLabel(name) {
+  const k = normalizeStr(name);
+  if (k.includes('telecable') || k.includes('tele cable')) return 'Télé Câble';
+  if (k.includes('paris match')) return 'Paris Match';
+  if (k === 'elle') return 'Elle';
+  if (k.includes('tv7')) return 'TV7';
+  if (k.includes('maxi')) return 'Maxi';
+  if (k.includes('le point') || k === 'point') return 'Le Point';
+  if (k.includes('marianne')) return 'Marianne';
+  if (k.includes('art')) return 'Art et Décoration';
+  return name;
+}
+function getPubClass(name) {
+  const k = normalizeStr(name);
+  if (k.includes('ici') || k.includes('vesoul') || k.includes('france bleu')) return 'pub-ici';
+  if (k.includes('est republicain') || k === 'er') return 'pub-er';
+  if (k.includes('monde')) return 'pub-monde';
+  if (k.includes('paris match')) return 'pub-pm';
+  if (k === 'elle') return 'pub-elle';
+  if (k.includes('tv7')) return 'pub-tv7';
+  if (k.includes('telecable') || k.includes('tele cable')) return 'pub-tele';
+  if (k.includes('maxi')) return 'pub-maxi';
+  if (k.includes('le point') || k === 'point') return 'pub-point';
+  if (k.includes('marianne')) return 'pub-marianne';
+  if (k.includes('art')) return 'pub-art';
+  return 'pub-other';
+}
+function isErActiveOnDay(c, dayIdx) { return Number(c.er_qty) > 0 && parseDaysMask(c.days)[dayIdx]; }
+function isMondeActiveOnDay(c, dayIdx) { return Number(c.monde_qty) > 0 && parseDaysMask(String(c.monde_days || '').trim() || c.days)[dayIdx]; }
+function getMagBatchRow(batchType) {
+  const m = state.magBatches.filter((b) => b.batch_type === batchType);
+  if (!m.length) return null;
+  return m.find((b) => b.status === 'postponed' || b.status === 'pending') || m[m.length - 1];
+}
+function isMagBatchActiveOnDay(batchType, dayIdx) {
+  const row = getMagBatchRow(batchType);
+  const targetShort = I18N.en.daysShort[dayIdx].toLowerCase();
+  if (row) {
+    if (row.status === 'postponed') return false;
+    if (row.assigned_day && String(row.assigned_day).trim()) return String(row.assigned_day).trim().toLowerCase() === targetShort;
+  }
+  return targetShort === batchType;
+}
+function isMagActiveOnDay(c, dayIdx, batchFilter = null) {
+  if (getClientMagArray(c).length === 0) return false;
+  const raw = String(c.mag_day || '').trim().toLowerCase();
+  if (batchFilter) return raw.includes(batchFilter.toLowerCase());
+  if (!raw) return parseDaysMask(c.days)[dayIdx];
+  const matched = [];
+  if (raw.includes('mon')) matched.push('mon');
+  if (raw.includes('thu')) matched.push('thu');
+  if (matched.length) return matched.some((k) => isMagBatchActiveOnDay(k, dayIdx));
+  return raw.includes(I18N.en.daysShort[dayIdx].toLowerCase());
+}
+function isClientActiveOnDay(c, dayIdx) { return isErActiveOnDay(c, dayIdx) || isMondeActiveOnDay(c, dayIdx) || isMagActiveOnDay(c, dayIdx, null); }
+function getClientPills(c, dayIdx = state.selectedDay, batchFilter = state.activeBatchFilter) {
+  const pills = [];
+  const showPapers = !batchFilter;
+  if (showPapers && isErActiveOnDay(c, dayIdx)) {
+    const isIci = Boolean(c.er_edition && c.er_edition.trim());
+    pills.push({ key: isIci ? 'ici' : 'er', label: isIci ? c.er_edition.trim() : "L'Est Républicain", qty: Number(c.er_qty), cls: isIci ? 'pub-ici' : 'pub-er' });
+  }
+  if (showPapers && isMondeActiveOnDay(c, dayIdx)) pills.push({ key: 'monde', label: 'Le Monde', qty: Number(c.monde_qty), cls: 'pub-monde' });
+  if (isMagActiveOnDay(c, dayIdx, batchFilter)) {
+    getClientMagArray(c).forEach((m) => { const label = canonicalPubLabel(m.name); pills.push({ key: label, label, qty: Number(m.qty) || 1, cls: getPubClass(label) }); });
+  }
+  return pills;
+}
+function clientMatchesPubFilter(c, pubKey, dayIdx) { return !pubKey || pubKey === 'all' || getClientPills(c, dayIdx, null).some((p) => p.key === pubKey || p.label === pubKey); }
+function renderPubPillHtml(label, qty, cls) { return `<span class="pub-pill ${cls}"><span class="pub-dot"></span><span>${escapeHtml(label)}</span><span class="pub-qty ${Number(qty) >= 2 ? 'multi' : ''}">${qty}</span></span>`; }
+
+function getClientTodayLog(clientId) { const l = state.deliveryLogs.filter((x) => x.client_id === clientId); return l.length ? l[l.length - 1] : null; }
+function getClientTodayStatus(clientId) { const l = getClientTodayLog(clientId); return !l ? 'todo' : l.issue_type === 'delivered' ? 'delivered' : 'missed'; }
+function getMissedClientsToday() { const m = new Map(); state.deliveryLogs.forEach((l) => m.set(l.client_id, l)); return Array.from(m.values()).filter((l) => l.issue_type !== 'delivered'); }
+function getDeliveredCountToday() { const m = new Map(); state.deliveryLogs.forEach((l) => m.set(l.client_id, l)); return Array.from(m.values()).filter((l) => l.issue_type === 'delivered').length; }
+
+const navCtrl = new NavigateController({
+  getGroups: () => groupClientsByBuilding(getClientsForDay(getTodayIndex())),
+  getClientStatus: (id) => getClientTodayStatus(id),
+  hasMagToday: (c) => isMagActiveOnDay(c, getTodayIndex(), null),
+  getSettings: () => state.riding,
+  onSelectIndex: (idx) => { state.navActiveIdx = idx; renderNavCarouselOnly(); },
+  onSpeak: (group) => {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(`${[group.number, group.street].filter(Boolean).join(' ')}. ${group.clients.map((c) => c.name).join(', ')}`);
+    u.lang = state.lang === 'fr' ? 'fr-FR' : 'en-US';
+    try { window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch {}
+  },
+  onUpdateHud: (hud) => { state.navHud = hud; renderNavHudOnly(); },
+});
+
+let timerInterval = null;
+function startTimerLoop() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    const el = document.getElementById('liveRouteTimer');
+    if (!el || !state.routeSession || state.routeSession.finished_at) return;
+    el.textContent = formatDuration(Date.now() - new Date(state.routeSession.started_at).getTime());
+  }, 1000);
+}
+
+function getClientsForDay(dayIdx) { return state.clients.filter((c) => c.status === 'active' && isClientActiveOnDay(c, dayIdx)).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)); }
+function getVisibleClientsList() {
+  const q = state.search.trim().toLowerCase();
+  return state.clients
+    .filter((c) => c.status === 'active')
+    .filter((c) => (state.activeBatchFilter ? isMagActiveOnDay(c, state.selectedDay, state.activeBatchFilter) : isClientActiveOnDay(c, state.selectedDay)))
+    .filter((c) => clientMatchesPubFilter(c, state.pubFilter, state.selectedDay))
+    .filter((c) => !q || `${c.number} ${c.street} ${c.name} ${formatMagazinesToString(c.magazines)} ${c.er_edition} ${c.note}`.toLowerCase().includes(q))
+    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+}
+function getNewClients() { return state.clients.filter((c) => c.status === 'new'); }
+function computeBagRows(clients, dayIdx = getTodayIndex()) {
+  const totals = { er: 0, ici: 0, monde: 0 };
+  const baseline = (state.activeRoute && state.activeRoute.mairie_baseline) || 18;
+  const mairieCount = state.activeRoute ? state.activeRoute.mairie_count : null;
+  clients.forEach((c) => {
+    if (isErActiveOnDay(c, dayIdx)) {
+      let qty = Number(c.er_qty) || 0;
+      if (mairieCount !== null && mairieCount !== baseline && qty === baseline && /mairie/i.test(c.name || '')) qty = mairieCount;
+      if (qty > 0) { if (c.er_edition && c.er_edition.trim()) totals.ici += qty; else totals.er += qty; }
+    }
+    if (isMondeActiveOnDay(c, dayIdx)) totals.monde += Number(c.monde_qty) || 0;
+    if (isMagActiveOnDay(c, dayIdx, null)) getClientMagArray(c).forEach((m) => { const l = canonicalPubLabel(m.name); totals[l] = (totals[l] || 0) + (Number(m.qty) || 1); });
+  });
+  return PUB_CATALOG.filter((p) => p.key !== 'ici' || totals.ici > 0).map((item) => ({ label: item.label, cls: item.cls, qty: totals[item.key] || 0 }));
+}
+function formatAddress(c) { return [c.number, c.street].filter(Boolean).join(' ').trim() || c.street || '—'; }
+function buildMapsUrl(c) { const q = encodeURIComponent(`${formatAddress(c)} Besancon France`); return isIOS ? `maps://?q=${q}` : `https://www.google.com/maps/search/?api=1&query=${q}`; }
+function cleanDoorCode(code) { const s = String(code || '').trim(); return s ? (s.startsWith('#') ? s : '#' + s) : ''; }
+function getUnreadMessagesCount() { const seen = new Set(loadJson(LS.SEEN_MSGS, [])); return state.messages.filter((m) => !seen.has(m.id)).length; }
+function markAllMessagesSeen() { localStorage.setItem(LS.SEEN_MSGS, JSON.stringify(state.messages.map((m) => m.id))); }
+
+async function loadActiveRoute(forceFull = false, silent = false) {
+  if (!state.activeRouteId) return;
+  const cached = loadRouteCache(state.activeRouteId);
+  if (cached && !forceFull) {
+    state.activeRoute = cached.route || state.activeRoute;
+    state.clients = cached.clients || [];
+    state.messages = cached.messages || [];
+    state.magBatches = cached.magBatches || [];
+    state.deliveryLogs = cached.deliveryLogs || [];
+    state.routeSession = cached.session || null;
+    if (cached.last_synced_at) state.lastSyncedHHMM = formatHHMM(new Date(cached.last_synced_at));
+    render(false);
+  }
+  state.syncing = true;
+  renderNavAndHeader();
+  try {
+    const res = await syncRouteData(state.activeRouteId, { forceFull });
+    state.activeRoute = res.route; state.clients = res.clients; state.messages = res.messages;
+    state.magBatches = res.magBatches; state.deliveryLogs = res.deliveryLogs; state.routeSession = res.session;
+    state.lastSyncedHHMM = formatHHMM(new Date(res.last_synced_at));
+    try { state.routeMembers = await fetchRouteMembers(state.activeRouteId); } catch {}
+    if (!silent) showToast(t().synced);
+  } catch { if (!silent) showToast(t().syncFailed); }
+  finally { state.syncing = false; render(false); }
+}
+
+async function onSignedIn(session) {
+  state.session = session; state.user = session.user;
+  if (!state.profile.name && session.user.email) state.profile.name = session.user.email.split('@')[0];
+  await claimPendingInvites();
+  state.routes = await fetchUserRoutes();
+  if (state.routes.length) {
+    const match = state.routes.find((r) => r.id === state.activeRouteId);
+    state.activeRoute = match || state.routes[0];
+    state.activeRouteId = state.activeRoute.id;
+    localStorage.setItem(LS.ACTIVE_ROUTE, state.activeRouteId);
+    await loadActiveRoute(false, true);
+  } else {
+    state.activeRoute = null; state.activeRouteId = null; state.activeTab = 'settings'; render(true);
+  }
+  startTimerLoop();
+}
+
+function setTab(tab, opts = {}, fromPopState = false) {
+  const prevTab = state.activeTab;
+  const changed = prevTab !== tab;
+  if (prevTab === 'navigate' && tab !== 'navigate') navCtrl.unmount();
+  state.activeTab = tab;
+  if (opts.batchFilter !== undefined) state.activeBatchFilter = opts.batchFilter;
+  if (opts.day !== undefined) state.selectedDay = opts.day;
+  document.body.classList.toggle('nav-mode', tab === 'navigate');
+  if (tab === 'messages') { state.seenBeforeMessages = new Set(loadJson(LS.SEEN_MSGS, [])); markAllMessagesSeen(); }
+  if (changed && !fromPopState) { try { history.pushState({ tab, batchFilter: state.activeBatchFilter }, ''); } catch {} }
+  document.getElementById('bottomNav').classList.remove('nav-hidden');
+  render(changed);
+  if (changed && tab !== 'navigate') window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+window.addEventListener('popstate', (e) => {
+  const openModalEl = document.querySelector('.modal-backdrop.open');
+  if (openModalEl) { openModalEl.classList.remove('open'); return; }
+  const targetTab = (e.state && e.state.tab) || 'home';
+  const batchFilter = e.state ? e.state.batchFilter : null;
+  if (targetTab !== state.activeTab) setTab(targetTab, { batchFilter }, true);
+});
+
+function renderNavAndHeader() {
+  const header = document.getElementById('appHeader');
+  const bottomWrap = document.getElementById('bottomNavWrap');
+  if (!state.session) { header.style.display = 'none'; bottomWrap.style.display = 'none'; return; }
+  header.style.display = 'block'; bottomWrap.style.display = 'flex';
+  const dot = document.getElementById('syncDot');
+  dot.className = 'sync-dot';
+  if (state.syncing) dot.classList.add('syncing'); else if (!navigator.onLine) dot.classList.add('offline');
+  const qCount = loadOfflineQueue().length;
+  const qBadge = document.getElementById('queueBadge');
+  qBadge.style.display = qCount > 0 ? 'flex' : 'none'; qBadge.textContent = String(qCount);
+  const avatarEl = document.getElementById('headerAvatar');
+  if (state.profile.photo) { avatarEl.src = state.profile.photo; avatarEl.style.display = 'block'; } else avatarEl.style.display = 'none';
+  const titleEl = document.getElementById('headerTitle');
+  const switcher = document.getElementById('routeSwitcher');
+  if (state.routes.length > 1) {
+    titleEl.style.display = 'none'; switcher.style.display = 'inline-block';
+    switcher.innerHTML = state.routes.map((r) => `<option value="${escapeHtml(r.id)}" ${r.id === state.activeRouteId ? 'selected' : ''}>${escapeHtml(r.name)}</option>`).join('');
+  } else {
+    switcher.style.display = 'none'; titleEl.style.display = 'inline'; titleEl.textContent = (state.activeRoute && state.activeRoute.name) || 'Tournée Boucle';
+  }
+  document.getElementById('navLabelHome').textContent = t().nav.home;
+  document.getElementById('navLabelNavigate').textContent = t().nav.navigate;
+  document.getElementById('navLabelClients').textContent = t().nav.clients;
+  document.getElementById('navLabelMags').textContent = t().nav.mags;
+  document.getElementById('navLabelMessages').textContent = t().nav.messages;
+  document.getElementById('navLabelSettings').textContent = t().nav.settings;
+  document.querySelectorAll('.nav-item').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === state.activeTab));
+  const unread = getUnreadMessagesCount();
+  const msgBadge = document.getElementById('navMsgsBadge');
+  msgBadge.style.display = unread > 0 ? 'flex' : 'none'; msgBadge.textContent = String(unread);
+  const pendingMags = state.magBatches.filter((m) => m.status !== 'delivered').length;
+  const magBadge = document.getElementById('navMagsBadge');
+  magBadge.style.display = pendingMags > 0 ? 'flex' : 'none'; magBadge.textContent = String(pendingMags);
+  const isClients = state.activeTab === 'clients';
+  document.getElementById('wakeLockBtn').style.display = isClients || state.activeTab === 'navigate' ? 'inline-flex' : 'none';
+  document.getElementById('wakeLockBtn').classList.toggle('wake-on', state.wakeLockEnabled);
+  document.getElementById('addClientBtn').style.display = isClients && state.activeRoute ? 'inline-flex' : 'none';
+  document.getElementById('reorderToggleBtn').style.display = isClients && state.activeRoute ? 'inline-flex' : 'none';
+  document.getElementById('reorderToggleBtn').classList.toggle('active', state.reorderMode);
+}
+
+function render(animate = false) {
+  renderNavAndHeader();
+  const main = document.getElementById('appMain');
+  if (!state.session) { main.innerHTML = renderAuthView(); bindAuthEvents(); return; }
+  if (!state.activeRoute && state.activeTab !== 'settings') { main.innerHTML = renderNoRouteView(); return; }
+  if (state.activeTab === 'navigate') {
+    main.innerHTML = renderNavigateShell();
+    const mapEl = document.getElementById('navMap');
+    if (mapEl) navCtrl.mount(mapEl, state.navActiveIdx);
+    renderNavHudOnly(); renderNavCarouselOnly();
+    return;
+  }
+  let bodyHtml = '';
+  if (state.activeTab === 'home') bodyHtml = renderHomeView(animate);
+  else if (state.activeTab === 'clients') bodyHtml = renderClientsView(animate);
+  else if (state.activeTab === 'mags') bodyHtml = renderMagsView();
+  else if (state.activeTab === 'messages') bodyHtml = renderMessagesView();
+  else if (state.activeTab === 'settings') bodyHtml = renderSettingsView();
+  main.innerHTML = `<div class="${animate ? 'view-enter' : ''}">${bodyHtml}</div>`;
+  if (state.activeTab === 'clients') {
+    const si = document.getElementById('searchInput');
+    if (si) { si.value = state.search; si.addEventListener('input', (e) => { state.search = e.target.value; renderClientsDynamicOnly(); }); }
+    const sc = document.getElementById('searchClear');
+    if (sc) { sc.classList.toggle('visible', Boolean(state.search)); sc.addEventListener('click', () => { state.search = ''; if (si) si.value = ''; renderClientsDynamicOnly(); }); }
+  }
+  if (state.activeTab === 'settings') {
+    const fileInp = document.getElementById('profilePhotoInput');
+    if (fileInp) fileInp.addEventListener('change', handleProfilePhotoPick);
+  }
+}
+
+function renderAuthView() {
+  return `<div class="auth-screen"><div class="auth-card view-enter"><img src="./icons/icon.svg" class="auth-logo" alt="Tournée Boucle" /><h1 class="auth-title">Tournée Boucle</h1><p class="auth-sub">Sign in to sync your routes, live map, and daily depot updates.</p><button id="googleSignInBtn" class="google-btn pressable" type="button"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.4 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.2 2.6 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9z"/></svg><span>Continue with Google</span></button><div class="auth-divider">or</div><label class="field-label" for="magicEmailInput">Email Magic Link</label><input id="magicEmailInput" class="text-input" type="email" autocomplete="email" placeholder="you@example.com" /><div class="sheet-footer"><button id="magicLinkBtn" class="btn primary pressable" type="button">Send Magic Link</button></div><div id="authStatusBox"></div></div></div>`;
+}
+
+function bindAuthEvents() {
+  const gBtn = document.getElementById('googleSignInBtn');
+  const mBtn = document.getElementById('magicLinkBtn');
+  const statusEl = document.getElementById('authStatusBox');
+  if (gBtn) gBtn.addEventListener('click', async () => { try { await signInWithGoogle(); } catch (err) { statusEl.innerHTML = `<div class="auth-status error">${escapeHtml(err.message)}</div>`; } });
+  if (mBtn) mBtn.addEventListener('click', async () => {
+    const email = document.getElementById('magicEmailInput').value.trim();
+    if (!email) return;
+    mBtn.disabled = true;
+    try { await signInWithMagicLink(email); statusEl.innerHTML = `<div class="auth-status">Check your inbox (${escapeHtml(email)}) for the sign-in link!</div>`; }
+    catch (err) { statusEl.innerHTML = `<div class="auth-status error">${escapeHtml(err.message)}</div>`; }
+    finally { mBtn.disabled = false; }
+  });
+}
+
+function renderNoRouteView() {
+  return `<div class="dash-card" style="text-align:center;padding:28px 18px;"><h2 class="sheet-title">Welcome! Let’s create your route</h2><p class="sheet-sub">Create your first delivery route in Settings, or ask a route owner to invite your email (${escapeHtml(state.user.email)}).</p><button class="btn primary pressable" data-goto-settings="1">Go to Route Setup</button></div>`;
+}
+
+function renderHomeView(animate) {
+  const todayIdx = getTodayIndex();
+  const cls = animate ? 'stagger-card' : '';
+  const sess = state.routeSession;
+  if (sess && sess.finished_at) {
+    return `<div class="dash-grid"><section class="dash-card dash-completed ${cls}"><div class="dash-card-head"><span class="dash-card-title">${escapeHtml(t().daysFull[todayIdx])}</span><span class="dash-card-meta">${escapeHtml(todayIso())}</span></div><div class="completed-badge-row"><div class="completed-check"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div><div><div class="completed-title">${escapeHtml(t().tourDoneTitle)}</div><div class="completed-sub">${escapeHtml(t().tourDoneAt(formatHHMM(new Date(sess.finished_at))))}</div></div></div><div class="hero-stats" style="margin-bottom:4px;"><span>${escapeHtml(t().tourDoneStats(sess.stops_completed || 0, sess.stops_missed || 0))}</span></div><button class="view-route-btn pressable" data-open-clients="1"><span>${escapeHtml(t().viewRouteBtn)}</span></button><div class="last-synced">${escapeHtml(t().lastSynced(state.lastSyncedHHMM))}</div></section></div>`;
+  }
+  const todayClients = getClientsForDay(todayIdx);
+  const bagRows = computeBagRows(todayClients, todayIdx);
+  const newCount = getNewClients().length;
+  const totalStops = todayClients.length;
+  const missedCount = getMissedClientsToday().length;
+  const deliveredCount = getDeliveredCountToday();
+  const progressRatio = totalStops > 0 ? Math.max(0.06, Math.min(1, (deliveredCount + missedCount) / totalStops)) : 0;
+  const isRunning = Boolean(sess && sess.started_at && !sess.finished_at);
+  const elapsedStr = isRunning ? formatDuration(Date.now() - new Date(sess.started_at).getTime()) : '';
+  const baseline = (state.activeRoute && state.activeRoute.mairie_baseline) || 18;
+  const mairieCount = state.activeRoute ? state.activeRoute.mairie_count : null;
+
+  return `<div class="dash-grid"><section class="dash-card dash-hero ${cls}"><div class="dash-card-head"><span class="dash-card-title">${escapeHtml(t().startTodaysRoute)}</span>${isRunning ? `<span class="timer-pill"><span>●</span><span id="liveRouteTimer">${elapsedStr}</span></span>` : `<span class="dash-card-meta">${escapeHtml(todayIso())}</span>`}</div><div class="hero-day">${escapeHtml(t().daysFull[todayIdx])}</div><div class="hero-stats"><span>${escapeHtml(t().stopsCount(totalStops))}</span><span>·</span><span>${escapeHtml(t().missedTodayMeta(missedCount))}</span>${newCount > 0 ? `<span>·</span><span style="color:#86EFAC;font-weight:700;">${escapeHtml(t().newClientsAlert(newCount))}</span>` : ''}</div><div class="progress-track"><div class="progress-fill" style="transform:scaleX(${progressRatio});"></div></div><button class="start-route-btn pressable" data-start-route="1"><span>${escapeHtml(isRunning ? t().resumeRouteBtn : t().startRouteBtn)}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg></button><div class="last-synced">${escapeHtml(t().lastSynced(state.lastSyncedHHMM))}</div></section><section class="dash-card ${cls}" style="${animate ? 'animation-delay:45ms' : ''}"><div class="dash-card-head"><span class="dash-card-title">${escapeHtml(t().morningBagCount)}</span><span class="dash-card-meta">${escapeHtml(t().daysShort[todayIdx])}</span></div>${mairieCount !== null && mairieCount !== baseline ? `<div style="margin-bottom:10px;padding:7px 11px;border-radius:10px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#FDE68A;font-size:13px;font-weight:700;">⚠ ${escapeHtml(t().mairieNotice(mairieCount, baseline))}</div>` : ''}<div class="bag-list">${bagRows.map((r) => `<div class="bag-row ${r.cls} ${r.qty === 0 ? 'zero' : ''}"><span class="bag-left"><span class="bag-dot"></span><span class="bag-name">${escapeHtml(r.label)}</span></span><span class="bag-qty-box ${r.qty === 0 ? 'zero' : ''}">${r.qty > 0 ? r.qty : '—'}</span></div>`).join('')}</div></section></div>`;
+}
+
+function renderNavigateShell() {
+  return `<div class="nav-stage"><div id="navMap" class="nav-map" data-map-canvas="1"></div><div class="nav-top-overlay"><div id="navProgressBar" class="nav-progress-bar"></div><div class="nav-top-pills"><span id="navGpsPill" class="map-pill gps-wait">Waiting for GPS…</span><div style="display:flex;gap:6px;"><button id="navStopsDrawerBtn" class="map-pill pressable" type="button">Stops</button><button id="navStyleBtn" class="map-pill pressable" type="button">Dark</button><button id="navRecenterBtn" class="map-pill pressable" type="button">Re-centre</button></div></div></div><div id="navOfflineCompass" class="offline-compass" style="display:none;"></div><div id="navBottomCarousel" class="nav-bottom-carousel"></div></div>`;
+}
+
+function renderNavHudOnly() {
+  const bar = document.getElementById('navProgressBar');
+  const gpsPill = document.getElementById('navGpsPill');
+  const styleBtn = document.getElementById('navStyleBtn');
+  const compass = document.getElementById('navOfflineCompass');
+  if (!bar) return;
+  const todayClients = getClientsForDay(getTodayIndex());
+  const groups = groupClientsByBuilding(todayClients);
+  const doneStops = todayClients.filter((c) => getClientTodayStatus(c.id) !== 'todo').length;
+  bar.innerHTML = `<span>${doneStops} of ${todayClients.length} stops · ${computeRouteDistanceKm(groups)} km</span><span style="color:var(--text-muted);">${groups.length ? `${state.navActiveIdx + 1}/${groups.length} bldgs` : '0 bldgs'}</span>`;
+  if (gpsPill) {
+    if (state.navHud.hasGps) { gpsPill.className = 'map-pill gps-ok'; gpsPill.textContent = state.navHud.distanceMeters != null ? `GPS · ${state.navHud.distanceMeters} m` : 'GPS active'; }
+    else { gpsPill.className = 'map-pill gps-wait'; gpsPill.textContent = 'Waiting for GPS…'; }
+  }
+  if (styleBtn) styleBtn.textContent = state.navHud.styleKey === 'dark' ? 'Dark' : 'Liberty';
+  if (compass) {
+    if (state.navHud.mapUnavailable) {
+      compass.style.display = 'flex';
+      compass.innerHTML = `<div class="compass-arrow" style="transform:rotate(${state.navHud.bearing}deg);"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4 7-19z"/></svg></div><div><div style="font-size:13px;font-weight:800;">Offline Direction</div><div style="font-size:12px;color:var(--text-muted);">${escapeHtml(state.navHud.distanceMeters != null ? `${state.navHud.distanceMeters} m` : 'No GPS / coords')}</div></div>`;
+    } else compass.style.display = 'none';
+  }
+}
+
+function renderNavCarouselOnly() {
+  const wrap = document.getElementById('navBottomCarousel');
+  if (!wrap) return;
+  const todayIdx = getTodayIndex();
+  const groups = groupClientsByBuilding(getClientsForDay(todayIdx));
+  if (!groups.length) { wrap.innerHTML = `<div class="bldg-card"><div class="empty-state" style="padding:16px;">${escapeHtml(t().noStops)}</div></div>`; return; }
+  state.navActiveIdx = Math.max(0, Math.min(groups.length - 1, state.navActiveIdx));
+  const g = groups[state.navActiveIdx];
+  const anyMag = g.clients.some((c) => isMagActiveOnDay(c, todayIdx, null));
+  const anyMonde = g.clients.some((c) => isMondeActiveOnDay(c, todayIdx));
+  const variant = anyMag && anyMonde ? 'card-monde-mag' : anyMag ? 'card-mag' : '';
+  const door = cleanDoorCode(g.door_code);
+  wrap.innerHTML = `<div class="bldg-card ${variant}" id="activeBldgCard"><div class="bldg-nav-row"><button class="small-btn pressable" id="navPrevBldgBtn" ${state.navActiveIdx === 0 ? 'disabled' : ''}>◀ Prev</button><span>Stop ${state.navActiveIdx + 1} / ${groups.length}${g.clients.length > 1 ? ` · ${g.clients.length} clients` : ''}</span><button class="small-btn pressable" id="navNextBldgBtn" ${state.navActiveIdx >= groups.length - 1 ? 'disabled' : ''}>Next ▶</button></div><div class="card-street-row">${g.number ? `<span class="house-badge">${escapeHtml(g.number)}</span>` : ''}<span class="street-pill">${escapeHtml(g.street || '—')}</span>${door ? `<span class="door-pill">${escapeHtml(door)}</span>` : ''}<a class="map-pin-btn pressable" href="${buildMapsUrl(g)}" target="_blank" rel="noopener noreferrer" aria-label="Maps"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></a></div>${g.clients.map((c) => {
+    const st = getClientTodayStatus(c.id);
+    const log = getClientTodayLog(c.id);
+    const pills = getClientPills(c, todayIdx, null);
+    return `<div class="bldg-client-row"><div class="card-client-bar"><span class="client-identity"><span class="client-name">${escapeHtml(c.name || '—')}</span></span>${st === 'delivered' ? `<span class="delivered-inline-pill">✓ Delivered</span>` : ''}${st === 'missed' ? `<span class="missed-inline-pill">${escapeHtml((log && log.reason) || 'Missed')}</span>` : ''}${c.note ? `<span class="inline-note-pill">${escapeHtml(c.note)}</span>` : ''}</div><div class="pills-row">${pills.map((p) => renderPubPillHtml(p.label, p.qty, p.cls)).join('')}</div><div class="bldg-client-actions"><button class="bldg-action-btn deliver pressable ${st === 'delivered' ? 'active' : ''}" data-nav-deliver="${escapeHtml(c.id)}">${st === 'delivered' ? '✓ Delivered' : 'Mark Delivered'}</button><button class="bldg-action-btn missed pressable ${st === 'missed' ? 'active' : ''}" data-nav-missed="${escapeHtml(c.id)}">Missed</button></div></div>`;
+  }).join('')}</div>`;
+}
+
+function renderClientsView(animate) {
+  const dayPillsHtml = t().daysShort.map((label, idx) => `<button class="day-pill pressable ${idx === state.selectedDay && !state.activeBatchFilter ? 'active' : ''}" data-day="${idx}">${label}</button>`).join('');
+  const pubFilterHtml = [`<button class="filter-pill pressable ${state.pubFilter === 'all' ? 'active' : ''}" data-pub-filter="all">${escapeHtml(t().allFilter)}</button>`, ...PUB_CATALOG.map((p) => `<button class="filter-pill ${p.cls} pressable ${state.pubFilter === p.key ? 'active' : ''}" data-pub-filter="${escapeHtml(p.key)}"><span class="pub-dot"></span><span>${escapeHtml(p.label)}</span></button>`)].join('');
+  const batchBarHtml = state.activeBatchFilter ? `<div class="batch-filter-bar"><span>${escapeHtml(state.activeBatchFilter === 'mon' ? 'Monday Magazines' : 'Thursday Magazines')}</span><button class="small-btn pressable" id="exitBatchFilterBtn">${escapeHtml(t().exitBatch)}</button></div>` : '';
+  return `<div class="route-controls"><div class="controls-row">${dayPillsHtml}</div><div class="controls-row">${pubFilterHtml}</div><div class="search-wrap"><input id="searchInput" class="search-input" type="search" autocomplete="off" placeholder="${escapeHtml(t().searchPlaceholder)}" /><button id="searchClear" class="search-clear" aria-label="Clear search">&times;</button></div></div>${batchBarHtml}<div id="routeDynamicArea">${renderClientsCardsHtml(animate)}</div>`;
+}
+
+function renderClientsDynamicOnly() {
+  const area = document.getElementById('routeDynamicArea');
+  if (area) area.innerHTML = renderClientsCardsHtml(false);
+  const sc = document.getElementById('searchClear');
+  if (sc) sc.classList.toggle('visible', Boolean(state.search));
+}
+
+function renderClientsCardsHtml(animate) {
+  const news = getNewClients();
+  const list = getVisibleClientsList();
+  const newZoneHtml = news.length ? `<div class="new-clients-zone"><div class="section-head" style="margin-top:0;color:#86EFAC;"><span>${escapeHtml(t().newClientsTitle)}</span><span>${news.length}</span></div><div class="new-zone-hint">${escapeHtml(t().newClientsHint)}</div><div class="cards-list">${news.map((c) => renderClientCardHtml(c, true, -1)).join('')}</div></div>` : '';
+  const cardsHtml = list.length ? list.map((c, idx) => renderClientCardHtml(c, false, animate && idx < 12 ? idx : -1)).join('') : `<div class="empty-state">${escapeHtml(t().noStops)}</div>`;
+  const finishCardHtml = list.length ? `<div class="finish-tour-card"><div class="finish-tour-meta">${escapeHtml(t().finishCardSub(getMissedClientsToday().length))}</div><button class="finish-btn pressable" id="finishTourBtn">${escapeHtml(t().finishTour)}</button></div>` : '';
+  return `${newZoneHtml}<div class="section-head"><span>${escapeHtml(t().routeStops)}</span><span>${escapeHtml(t().stopsCount(list.length))}</span></div><div id="routeList" class="cards-list">${cardsHtml}</div>${finishCardHtml}`;
+}
+
+function renderClientCardHtml(client, isNewSection, staggerIdx) {
+  const isMagToday = isNewSection ? getClientMagArray(client).length > 0 : isMagActiveOnDay(client, state.selectedDay, state.activeBatchFilter);
+  const hasMondeToday = isNewSection ? Number(client.monde_qty) > 0 : !state.activeBatchFilter && isMondeActiveOnDay(client, state.selectedDay);
+  const cardVariant = isMagToday && hasMondeToday ? 'card-monde-mag' : isMagToday ? 'card-mag' : '';
+  const st = getClientTodayStatus(client.id);
+  const log = getClientTodayLog(client.id);
+  const pills = isNewSection
+    ? [...(Number(client.er_qty) > 0 ? [{ label: client.er_edition || "L'Est Républicain", qty: Number(client.er_qty), cls: client.er_edition ? 'pub-ici' : 'pub-er' }] : []), ...(Number(client.monde_qty) > 0 ? [{ label: 'Le Monde', qty: Number(client.monde_qty), cls: 'pub-monde' }] : []), ...getClientMagArray(client).map((m) => { const l = canonicalPubLabel(m.name); return { label: l, qty: Number(m.qty) || 1, cls: getPubClass(l) }; })]
+    : getClientPills(client, state.selectedDay, state.activeBatchFilter);
+  const showHandle = isNewSection || state.reorderMode;
+  const doorCode = cleanDoorCode(client.door_code);
+  const isBiz = BUSINESS_REGEX.test(normalizeStr(client.name));
+  const personSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
+  const buildingSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg>`;
+  const keySvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5L19 11"/></svg>`;
+  const pinSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+  return `<div class="swipe-wrapper ${staggerIdx >= 0 ? 'stagger-card' : ''}" ${staggerIdx >= 0 ? `style="animation-delay:${staggerIdx * 18}ms"` : ''} data-id="${escapeHtml(client.id)}" data-new="${isNewSection ? '1' : '0'}"><div class="swipe-bg"><span class="swipe-bg-edit">✎ ${escapeHtml(t().swipeEdit)}</span><span class="swipe-bg-missed">${escapeHtml(t().swipeMissed)} ✕</span></div><div class="client-card ${cardVariant} ${st === 'missed' ? 'is-missed' : st === 'delivered' ? 'is-delivered' : ''}" data-card-id="${escapeHtml(client.id)}"><div class="card-street-row">${client.number ? `<span class="house-badge">${escapeHtml(client.number)}</span>` : ''}<span class="street-pill">${escapeHtml(client.street || '—')}</span>${doorCode ? `<span class="door-pill">${keySvg}<span>${escapeHtml(doorCode)}</span></span>` : ''}${isNewSection ? `<span class="new-badge">NEW</span><button class="small-btn pressable" data-place-id="${escapeHtml(client.id)}">${escapeHtml(t().placeBtn)}</button>` : ''}<a class="map-pin-btn pressable" href="${buildMapsUrl(client)}" target="_blank" rel="noopener noreferrer" aria-label="Maps">${pinSvg}</a>${showHandle ? `<span class="drag-handle" data-drag-id="${escapeHtml(client.id)}" aria-label="Drag to reorder"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="2"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/><circle cx="15" cy="18" r="2"/></svg></span>` : ''}</div><div class="card-client-bar"><span class="client-identity"><span class="client-icon">${isBiz ? buildingSvg : personSvg}</span><span class="client-name">${escapeHtml(client.name || '—')}</span></span>${st === 'delivered' ? `<span class="delivered-inline-pill">✓</span>` : ''}${st === 'missed' ? `<span class="missed-inline-pill">${escapeHtml((log && log.reason) || 'Missed')}</span>` : ''}${client.note ? `<span class="inline-note-pill">${escapeHtml(client.note)}</span>` : ''}</div>${client.email_alert ? `<div class="inline-alert-bar">⚠ ${escapeHtml(client.email_alert)}</div>` : ''}<div class="pills-row">${pills.map((p) => renderPubPillHtml(p.label, p.qty, p.cls)).join('')}</div></div></div>`;
+}
+
+function getLocalizedDayShort(enShort) {
+  const idx = I18N.en.daysShort.findIndex((d) => d.toLowerCase() === String(enShort || '').toLowerCase());
+  return idx >= 0 ? t().daysShort[idx] : enShort;
+}
+
+function renderMagsView() {
+  const todayShortLabel = t().daysShort[getTodayIndex()];
+  return `<div class="section-head" style="margin-top:2px;"><span>${escapeHtml(t().magsTitle)}</span><span>${state.magBatches.length}</span></div><p class="sheet-sub" style="margin-bottom:4px;">${escapeHtml(t().magsSub)}</p><p class="wallet-hint" style="margin-bottom:12px;">${escapeHtml(t().magSwipeHint)}</p><div class="wallet-stack">${state.magBatches.length ? state.magBatches.map((b) => {
+    const title = b.batch_type === 'thu' ? 'Thursday Magazines' : 'Monday Magazines';
+    const count = state.clients.filter((c) => c.status === 'active' && String(c.mag_day || '').toLowerCase().includes(b.batch_type)).length;
+    const isDone = b.status === 'delivered';
+    const isPostponed = b.status === 'postponed';
+    const assigned = !isDone && !isPostponed && b.assigned_day ? b.assigned_day : '';
+    let statusText = t().pending; let statusCls = '';
+    if (isDone) { statusText = t().delivered; statusCls = 'done'; }
+    else if (isPostponed) { statusText = t().postponed; statusCls = 'postponed'; }
+    else if (assigned) { statusText = t().assignedOnDay(getLocalizedDayShort(assigned)); statusCls = 'assigned'; }
+    return `<div class="wallet-swipe-wrapper"><div class="wallet-swipe-bg"><span class="wallet-bg-right">→ ${escapeHtml(t().magSwipeRight(todayShortLabel))}</span><span class="wallet-bg-left">${escapeHtml(t().magSwipeLeft)} ✕</span></div><div class="wallet-card ${isDone ? 'delivered' : isPostponed ? 'postponed' : ''}" data-wallet-type="${escapeHtml(b.batch_type)}" data-wallet-week="${escapeHtml(b.week_start)}"><div class="wallet-top"><div class="wallet-title">${escapeHtml(title)}</div><span class="wallet-status ${statusCls}">${escapeHtml(statusText)}</span></div><div class="wallet-sub">${escapeHtml(t().batchClients(count))} · ${escapeHtml(b.week_start)}${b.delivered_date ? ' · ' + escapeHtml(b.delivered_date) : ''}</div><div class="wallet-actions"><button class="wallet-btn pressable" data-view-batch="${escapeHtml(b.batch_type)}">${escapeHtml(t().viewClients)}</button>${!isDone ? `<button class="wallet-btn primary pressable" data-deliver-batch="${escapeHtml(b.batch_type)}" data-week="${escapeHtml(b.week_start)}">${escapeHtml(t().markDelivered)}</button>` : ''}</div></div></div>`;
+  }).join('') : `<div class="empty-state">${escapeHtml(t().allMagsDelivered)}</div>`}</div>`;
+}
+
+function renderMessagesView() {
+  const seenBefore = state.seenBeforeMessages || new Set(loadJson(LS.SEEN_MSGS, []));
+  return `<div class="section-head" style="margin-top:2px;"><span>${escapeHtml(t().messagesTitle)}</span><span>${state.messages.length}</span></div><p class="sheet-sub" style="margin-bottom:12px;">${escapeHtml(t().messagesSub)}</p>${state.messages.length ? state.messages.map((m) => {
+    const fr = (m.text_fr || '').trim(); const en = (m.text_en || '').trim();
+    const primary = state.lang === 'fr' ? fr || en : en || fr;
+    const secondary = state.lang === 'fr' ? '' : fr && fr !== en ? fr : '';
+    const isNew = !seenBefore.has(m.id);
+    return `<div class="msg-item ${isNew ? 'unread' : ''}"><div class="msg-meta"><span>${escapeHtml(m.msg_date || '')}${isNew ? ' · <strong style="color:#FDE68A;">NEW</strong>' : ''}</span><span>${escapeHtml(m.tour || '')}</span></div><div class="msg-primary">${escapeHtml(primary)}</div>${secondary ? `<div class="msg-secondary">${escapeHtml(secondary)}</div>` : ''}</div>`;
+  }).join('') : `<div class="empty-state">${escapeHtml(t().noMessages)}</div>`}`;
+}
+
+function renderSettingsView() {
+  const avatarInner = state.profile.photo ? `<img src="${state.profile.photo}" alt="Profile" />` : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
+  const cfg = window.APP_CONFIG || {};
+  const slug = state.activeRoute && state.activeRoute.inbound_slug ? state.activeRoute.inbound_slug : '';
+  const relayEmail = slug ? `${cfg.RELAY_EMAIL_BASE || 'jack.thomson2801'}+${slug}@${cfg.RELAY_EMAIL_DOMAIN || 'gmail.com'}` : '';
+
+  return `<div class="dash-grid"><section class="dash-card"><h2 class="sheet-title">${escapeHtml(t().profileTitle)}</h2><p class="sheet-sub">${escapeHtml(t().profileSub)}</p><div class="profile-row"><label class="profile-avatar-btn pressable" for="profilePhotoInput">${avatarInner}</label><input id="profilePhotoInput" type="file" accept="image/*" style="display:none;" /><div style="font-size:13px;color:var(--text-muted);line-height:1.4;min-width:0;"><strong style="color:var(--text);font-size:15px;">${escapeHtml(state.profile.name || state.user.email || 'Courier')}</strong><br/>${escapeHtml(t().profilePhotoHint)}<div class="profile-photo-actions"><label class="small-btn pressable" for="profilePhotoInput">${escapeHtml(t().changePhoto)}</label>${state.profile.photo ? `<button id="deleteProfilePhotoBtn" type="button" class="small-btn danger-outline pressable">${escapeHtml(t().deletePhoto)}</button>` : ''}</div></div></div><label class="field-label" for="profileNameInput">${escapeHtml(t().courierName)}</label><input id="profileNameInput" class="text-input" type="text" value="${escapeHtml(state.profile.name || '')}" /><div class="sheet-footer"><button id="saveProfileBtn" class="btn primary pressable">${escapeHtml(t().saveProfile)}</button></div></section>${state.activeRoute ? `<section class="dash-card"><h2 class="sheet-title">Active Route: ${escapeHtml(state.activeRoute.name)}</h2><p class="sheet-sub">Forward daily depot emails to your route relay address, or paste an email / import CSV directly.</p>${relayEmail ? `<label class="field-label">Inbound Relay Email</label><div class="copy-box"><code id="relayEmailCode">${escapeHtml(relayEmail)}</code><button id="copyRelayBtn" class="small-btn pressable" type="button">Copy</button></div>` : ''}<div class="sheet-footer"><button id="openPasteEmailBtn" class="btn pressable" type="button">Paste Email</button><button id="openCsvImportBtn" class="btn primary pressable" type="button">Import CSV</button></div></section>` : ''}<section class="dash-card"><h2 class="sheet-title">Create New Route</h2><p class="sheet-sub">Set up a new route with its depot tour codes and auto-generated relay address.</p><label class="field-label" for="newRouteName">Route Name</label><input id="newRouteName" class="text-input" type="text" placeholder="Tournée Boucle" /><label class="field-label" for="newRouteTours">Depot Tour Codes (comma-separated)</label><input id="newRouteTours" class="text-input" type="text" value="BESANCON CENTRE - BOUCLE, BESANCON BATTANT, BESANCON MAIRIE LISTE" /><div class="sheet-footer"><button id="createRouteBtn" class="btn primary pressable" type="button">Create Route</button></div></section>${state.activeRoute ? `<section class="dash-card"><h2 class="sheet-title">Leave / Assign Substitute</h2><p class="sheet-sub">Grant temporary access to a substitute courier by email.</p>${state.routeMembers.map((m) => `<div class="member-row"><div style="min-width:0;"><strong>${escapeHtml(m.invite_email || m.user_id || 'Member')}</strong> · <span style="color:#93C5FD;">${escapeHtml(m.role)}</span>${m.active_until ? `<div style="font-size:11.5px;color:var(--text-muted);">Until ${escapeHtml(String(m.active_until).slice(0, 10))}</div>` : ''}</div>${m.role !== 'owner' ? `<button class="small-btn danger-outline pressable" data-remove-member="${escapeHtml(m.id)}">Remove</button>` : ''}</div>`).join('')}<label class="field-label" for="subEmail">Substitute Email</label><input id="subEmail" class="text-input" type="email" placeholder="substitute@gmail.com" /><div class="form-grid-2"><div><label class="field-label" for="subFrom">Active From</label><input id="subFrom" class="text-input" type="date" value="${todayIso()}" /></div><div><label class="field-label" for="subUntil">Active Until</label><input id="subUntil" class="text-input" type="date" /></div></div><div class="sheet-footer"><button id="inviteSubBtn" class="btn primary pressable" type="button">Assign Substitute</button></div></section>` : ''}<section class="dash-card"><h2 class="sheet-title">RIDING</h2><div class="toggle-row"><div><div style="font-weight:700;font-size:14.5px;">Map turns with me</div><div style="font-size:12.5px;color:var(--text-muted);">Rotate Navigate map to match GPS heading</div></div><label class="toggle-switch"><input type="checkbox" id="toggleMapTurns" ${state.riding.mapTurnsWithMe ? 'checked' : ''} /><span class="toggle-slider"></span></label></div><div class="toggle-row"><div><div style="font-weight:700;font-size:14.5px;">Spoken arrivals</div><div style="font-size:12.5px;color:var(--text-muted);">Speak address &amp; client name via speechSynthesis</div></div><label class="toggle-switch"><input type="checkbox" id="toggleSpoken" ${state.riding.spokenArrivals ? 'checked' : ''} /><span class="toggle-slider"></span></label></div><div class="toggle-row"><div><div style="font-weight:700;font-size:14.5px;">Auto-advance (~25m)</div><div style="font-size:12.5px;color:var(--text-muted);">Automatically highlight next stop within 25 meters</div></div><label class="toggle-switch"><input type="checkbox" id="toggleAutoAdvance" ${state.riding.autoAdvance ? 'checked' : ''} /><span class="toggle-slider"></span></label></div></section><section class="dash-card"><h2 class="sheet-title">${escapeHtml(t().settingsTitle)}</h2><label class="field-label">${escapeHtml(t().language)}</label><div class="lang-toggle"><button class="lang-opt pressable ${state.lang === 'en' ? 'active' : ''}" data-set-lang="en">English</button><button class="lang-opt pressable ${state.lang === 'fr' ? 'active' : ''}" data-set-lang="fr">Français</button></div><div style="margin-top:12px;font-size:12.5px;color:var(--text-muted);">Signed in as <strong>${escapeHtml(state.user.email || '')}</strong> · Offline queue: ${loadOfflineQueue().length}</div><div class="sheet-footer"><button id="forceFullSyncBtn" class="btn pressable" type="button">Force Full Sync</button><button id="signOutBtn" class="btn danger-outline pressable" type="button">Sign Out</button></div></section></div>`;
+}
+
+function handleProfilePhotoPick(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 160; const canvas = document.createElement('canvas'); canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d'); const minSide = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, size, size);
+      state.profile.photo = canvas.toDataURL('image/jpeg', 0.78);
+      saveProfile(); render(false); showToast(t().profileSaved);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function startOrResumeSession() {
+  if (!state.activeRouteId || !state.user) return;
+  if (!state.routeSession || state.routeSession.finished_at) {
+    const newSess = { id: crypto.randomUUID(), route_id: state.activeRouteId, user_id: state.user.id, session_date: todayIso(), started_at: new Date().toISOString(), finished_at: null, stops_total: getClientsForDay(getTodayIndex()).length, stops_completed: 0, stops_missed: 0, mairie_count: state.activeRoute ? state.activeRoute.mairie_count : null };
+    state.routeSession = newSess; persistCurrentCache();
+    await mutateOrQueue({ type: 'upsertSession', payload: newSess });
+  }
+  setTab('navigate');
+}
+
+function toggleDeliveredForClient(clientId) {
+  if (!state.activeRouteId || !state.user) return;
+  const curStatus = getClientTodayStatus(clientId);
+  const prevLogs = structuredClone(state.deliveryLogs);
+  if (curStatus === 'delivered') {
+    state.deliveryLogs = state.deliveryLogs.filter((l) => !(l.client_id === clientId && l.issue_type === 'delivered'));
+    persistCurrentCache();
+    if (state.activeTab === 'navigate') { renderNavCarouselOnly(); renderNavHudOnly(); navCtrl.renderPins(); } else render(false);
+    mutateOrQueue({ type: 'deleteDeliveryLog', payload: { route_id: state.activeRouteId, client_id: clientId, log_date: todayIso(), issue_type: 'delivered' } });
+    return;
+  }
+  const newLog = { id: crypto.randomUUID(), route_id: state.activeRouteId, client_id: clientId, logged_by: state.user.id, log_date: todayIso(), issue_type: 'delivered', reason: '', note: '', created_at: new Date().toISOString() };
+  state.deliveryLogs.push(newLog); persistCurrentCache();
+  if (state.activeTab === 'navigate') { renderNavCarouselOnly(); renderNavHudOnly(); navCtrl.renderPins(); } else render(false);
+  showToast(t().deliveredLogged, {
+    onCommit: () => mutateOrQueue({ type: 'insertDeliveryLog', payload: newLog }),
+    onUndo: () => { state.deliveryLogs = prevLogs; persistCurrentCache(); if (state.activeTab === 'navigate') { renderNavCarouselOnly(); renderNavHudOnly(); navCtrl.renderPins(); } else render(false); },
+  });
+}
+
+async function updateMagBatch(batchType, weekStart, patch, toastMsg) {
+  let row = state.magBatches.find((b) => b.batch_type === batchType && b.week_start === weekStart);
+  if (!row) { row = { route_id: state.activeRouteId, week_start: weekStart, batch_type: batchType, status: 'pending', assigned_day: null, delivered_date: null }; state.magBatches.push(row); }
+  Object.assign(row, patch); persistCurrentCache(); render(false); showToast(toastMsg);
+  await mutateOrQueue({ type: 'upsertMagBatch', payload: { route_id: state.activeRouteId, week_start: weekStart, batch_type: batchType, status: row.status, assigned_day: row.assigned_day || null, delivered_date: row.delivered_date || null } });
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function openMissedModal(clientId) {
+  const client = state.clients.find((c) => c.id === clientId);
+  if (!client) return;
+  state.modalClient = client; state.selectedReason = t().reasons[0];
+  document.getElementById('missedTitle').textContent = t().missedTitle;
+  document.getElementById('missedClientInfo').textContent = `${formatAddress(client)} — ${client.name}`;
+  document.getElementById('missedNoteLabel').textContent = t().noteOptional;
+  document.getElementById('missedNoteInput').placeholder = t().notePlaceholder;
+  document.getElementById('missedNoteInput').value = '';
+  document.getElementById('missedCancelBtn').textContent = t().cancel;
+  document.getElementById('missedConfirmBtn').textContent = t().saveMissed;
+  document.getElementById('reasonGrid').innerHTML = t().reasons.map((r, i) => `<button class="reason-btn pressable ${i === 0 ? 'selected' : ''}" data-reason="${escapeHtml(r)}">${escapeHtml(r)}</button>`).join('');
+  openModal('missedModal');
+}
+
+function mapReasonToIssueType(reason) {
+  const r = normalizeStr(reason);
+  if (r.includes('door') || r.includes('porte')) return 'door_locked';
+  if (r.includes('qty') || r.includes('quantite')) return 'short_qty';
+  if (r.includes('paper') || r.includes('journal')) return 'missed';
+  return 'other';
+}
+
+function confirmMissed() {
+  const client = state.modalClient;
+  if (!client || !state.user) return;
+  const reason = state.selectedReason || t().reasons[0];
+  const note = document.getElementById('missedNoteInput').value.trim();
+  const prevLogs = structuredClone(state.deliveryLogs);
+  const newLog = { id: crypto.randomUUID(), route_id: state.activeRouteId, client_id: client.id, logged_by: state.user.id, log_date: todayIso(), issue_type: mapReasonToIssueType(reason), reason, note, created_at: new Date().toISOString() };
+  state.deliveryLogs.push(newLog); persistCurrentCache(); closeModal('missedModal');
+  if (state.activeTab === 'navigate') { renderNavCarouselOnly(); renderNavHudOnly(); navCtrl.renderPins(); } else render(false);
+  showToast(t().missedLogged, {
+    onCommit: () => mutateOrQueue({ type: 'insertDeliveryLog', payload: newLog }),
+    onUndo: () => { state.deliveryLogs = prevLogs; persistCurrentCache(); if (state.activeTab === 'navigate') { renderNavCarouselOnly(); renderNavHudOnly(); navCtrl.renderPins(); } else render(false); },
+  });
+}
+
+function openClientModal(clientId = null) {
+  const client = clientId ? state.clients.find((c) => c.id === clientId) : null;
+  state.editingClientId = client ? client.id : null;
+  document.getElementById('clientModalTitle').textContent = client ? t().editClientTitle : t().addClientTitle;
+  document.getElementById('clientModalSub').textContent = t().clientSub;
+  document.getElementById('clientCancelBtn').textContent = t().cancel;
+  document.getElementById('clientSaveBtn').textContent = t().saveClient;
+  document.getElementById('stopClientBtn').textContent = t().markStopped;
+  document.getElementById('stopClientWrap').style.display = client ? 'block' : 'none';
+  document.getElementById('cNumber').value = client ? client.number || '' : '';
+  document.getElementById('cDoorCode').value = client ? client.door_code || '' : '';
+  document.getElementById('cStreet').value = client ? client.street || '' : '';
+  document.getElementById('cName').value = client ? client.name || '' : '';
+  document.getElementById('cNote').value = client ? client.note || '' : '';
+  document.getElementById('cErQty').value = client ? Number(client.er_qty) || 0 : 1;
+  document.getElementById('cMondeQty').value = client ? Number(client.monde_qty) || 0 : 0;
+  document.getElementById('cErEdition').value = client ? client.er_edition || '' : '';
+  document.getElementById('cDays').value = client ? client.days || 'LMMJVSD' : 'LMMJVSD';
+  document.getElementById('cMondeDays').value = client ? client.monde_days || '' : '';
+  document.getElementById('cMagazines').value = client ? formatMagazinesToString(client.magazines) : '';
+  document.getElementById('cMagDay').value = client ? client.mag_day || '' : '';
+  openModal('clientModal');
+}
+
+async function saveClientFromModal() {
+  const number = document.getElementById('cNumber').value.trim();
+  const street = document.getElementById('cStreet').value.trim();
+  const name = document.getElementById('cName').value.trim();
+  if (!street && !name) return;
+  const existing = state.editingClientId ? state.clients.find((c) => c.id === state.editingClientId) : null;
+  const addressChanged = !existing || existing.street !== street || existing.number !== number || existing.lat == null;
+  let coords = existing ? { lat: existing.lat, lng: existing.lng } : { lat: null, lng: null };
+  if (addressChanged && navigator.onLine && street) { const geo = await geocodeAddress(number, street); if (geo) coords = geo; }
+  const fields = {
+    number, door_code: document.getElementById('cDoorCode').value.trim(), street, building_key: makeBuildingKey(street, number),
+    name, note: document.getElementById('cNote').value.trim(), er_qty: Math.max(0, Number(document.getElementById('cErQty').value) || 0),
+    monde_qty: Math.max(0, Number(document.getElementById('cMondeQty').value) || 0), er_edition: document.getElementById('cErEdition').value.trim(),
+    days: document.getElementById('cDays').value.trim().toUpperCase() || 'LMMJVSD', monde_days: document.getElementById('cMondeDays').value.trim().toUpperCase(),
+    magazines: formatMagazinesForDb(document.getElementById('cMagazines').value.trim()), mag_day: document.getElementById('cMagDay').value.trim(),
+    lat: coords.lat, lng: coords.lng,
+  };
+  if (existing) {
+    Object.assign(existing, fields); persistCurrentCache(); closeModal('clientModal'); render(false); showToast(t().clientUpdated);
+    await mutateOrQueue({ type: 'updateClient', payload: { id: existing.id, ...fields } });
+  } else {
+    const maxOrder = state.clients.reduce((m, c) => Math.max(m, Number(c.sort_order) || 0), 0);
+    const newClient = { id: crypto.randomUUID(), route_id: state.activeRouteId, sort_order: maxOrder + 10, ...fields, status: 'active', email_alert: null, updated_at: new Date().toISOString() };
+    state.clients.push(newClient); persistCurrentCache(); closeModal('clientModal'); render(false); showToast(t().clientAdded);
+    await mutateOrQueue({ type: 'insertClient', payload: newClient });
+  }
+}
+
+function stopEditingClient() {
+  const client = state.clients.find((c) => c.id === state.editingClientId);
+  if (!client) return;
+  const prevStatus = client.status; client.status = 'stopped';
+  persistCurrentCache(); closeModal('clientModal'); render(false);
+  showToast(t().clientStopped, {
+    onCommit: () => mutateOrQueue({ type: 'updateClient', payload: { id: client.id, status: 'stopped' } }),
+    onUndo: () => { client.status = prevStatus || 'active'; persistCurrentCache(); render(false); },
+  });
+}
+
+function openFinishModal() {
+  const missed = getMissedClientsToday();
+  document.getElementById('finishTitle').textContent = t().finishTitle;
+  document.getElementById('finishNoteLabel').textContent = t().finishNoteLabel;
+  document.getElementById('finishNoteInput').value = '';
+  document.getElementById('finishCancelBtn').textContent = t().cancel;
+  document.getElementById('finishConfirmBtn').textContent = t().confirmFinish;
+  const listEl = document.getElementById('finishMissedList');
+  if (!missed.length) { document.getElementById('finishSummaryText').textContent = t().finishZero; listEl.innerHTML = ''; }
+  else {
+    document.getElementById('finishSummaryText').textContent = t().finishSome(missed.length);
+    listEl.innerHTML = missed.map((m) => { const c = state.clients.find((x) => x.id === m.client_id); return `<div class="msg-item"><strong>${escapeHtml(c ? formatAddress(c) : '')}</strong> · ${escapeHtml(c ? c.name : '')}<br/><span style="color:#FCA5A5;font-size:12.5px;">${escapeHtml(m.reason || m.issue_type)}</span></div>`; }).join('');
+  }
+  openModal('finishModal');
+}
+
+async function confirmFinishTour() {
+  const todayClients = getClientsForDay(getTodayIndex());
+  const missedCount = getMissedClientsToday().length;
+  const sess = state.routeSession ? { ...state.routeSession } : { id: crypto.randomUUID(), route_id: state.activeRouteId, user_id: state.user.id, session_date: todayIso(), started_at: new Date().toISOString() };
+  sess.finished_at = new Date().toISOString();
+  sess.stops_total = todayClients.length;
+  sess.stops_completed = Math.max(0, todayClients.length - missedCount);
+  sess.stops_missed = missedCount;
+  sess.mairie_count = state.activeRoute ? state.activeRoute.mairie_count : null;
+  state.routeSession = sess; persistCurrentCache(); closeModal('finishModal'); setTab('home'); showToast(t().tourLogged);
+  await mutateOrQueue({ type: 'upsertSession', payload: sess });
+}
+
+function openPlaceModal(clientId) {
+  const client = state.clients.find((c) => c.id === clientId);
+  if (!client) return;
+  state.placeClientId = clientId;
+  document.getElementById('placeTitle').textContent = t().placeTitle;
+  document.getElementById('placeClientInfo').textContent = `${formatAddress(client)} — ${client.name}`;
+  document.getElementById('placeSelectLabel').textContent = t().placeSelectLabel;
+  document.getElementById('placeCancelBtn').textContent = t().cancel;
+  document.getElementById('placeConfirmBtn').textContent = t().confirmPlace;
+  const active = getVisibleClientsList();
+  document.getElementById('placeSelect').innerHTML = `<option value="0">${escapeHtml(t().placeTop)}</option>` + active.map((c, i) => `<option value="${i + 1}">${escapeHtml(formatAddress(c))} — ${escapeHtml(c.name)}</option>`).join('');
+  openModal('placeModal');
+}
+
+function openStopsDrawer() { renderStopsDrawerContents(); openModal('stopsDrawerModal'); }
+function renderStopsDrawerContents() {
+  const todayIdx = getTodayIndex();
+  document.getElementById('stopsStatusTabs').innerHTML = [{ k: 'todo', l: 'To do' }, { k: 'delivered', l: 'Delivered' }, { k: 'all', l: 'All' }].map((s) => `<button class="day-pill pressable ${state.stopsDrawerStatus === s.k ? 'active' : ''}" data-drawer-status="${s.k}">${s.l}</button>`).join('');
+  document.getElementById('stopsPubFilters').innerHTML = [`<button class="filter-pill pressable ${state.stopsDrawerPub === 'all' ? 'active' : ''}" data-drawer-pub="all">All</button>`, ...PUB_CATALOG.map((p) => `<button class="filter-pill ${p.cls} pressable ${state.stopsDrawerPub === p.key ? 'active' : ''}" data-drawer-pub="${escapeHtml(p.key)}"><span class="pub-dot"></span><span>${escapeHtml(p.label)}</span></button>`)].join('');
+  const q = state.stopsDrawerSearch.trim().toLowerCase();
+  const filtered = groupClientsByBuilding(getClientsForDay(todayIdx)).map((g, idx) => ({ g, idx }))
+    .filter(({ g }) => state.stopsDrawerStatus === 'todo' ? g.clients.some((c) => getClientTodayStatus(c.id) === 'todo') : state.stopsDrawerStatus === 'delivered' ? g.clients.every((c) => getClientTodayStatus(c.id) === 'delivered') : true)
+    .filter(({ g }) => g.clients.some((c) => clientMatchesPubFilter(c, state.stopsDrawerPub, todayIdx)))
+    .filter(({ g }) => !q || `${g.number} ${g.street} ${g.clients.map((c) => c.name).join(' ')}`.toLowerCase().includes(q));
+  document.getElementById('stopsDrawerList').innerHTML = filtered.length ? filtered.map(({ g, idx }) => `<div class="stops-drawer-item ${idx === state.navActiveIdx ? 'active' : ''}" data-jump-bldg="${idx}"><div style="min-width:0;"><strong>#${idx + 1} · ${escapeHtml(formatAddress(g))}</strong><div style="font-size:12.5px;color:var(--text-muted);">${escapeHtml(g.clients.map((c) => c.name).join(', '))}</div></div><span style="font-size:12px;color:#93C5FD;font-weight:700;">Go →</span></div>`).join('') : `<div class="empty-state" style="padding:18px;">No matching stops.</div>`;
+}
+
+function parseCsvRows(text) {
+  const rows = []; let row = []; let cell = ''; let inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], next = text[i + 1];
+    if (inQ) { if (ch === '"' && next === '"') { cell += '"'; i++; } else if (ch === '"') inQ = false; else cell += ch; }
+    else if (ch === '"') inQ = true;
+    else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && next === '\n') i++; row.push(cell.trim()); if (row.some((v) => v !== '')) rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell.length || row.length) { row.push(cell.trim()); if (row.some((v) => v !== '')) rows.push(row); }
+  return rows;
+}
+const CSV_TARGET_FIELDS = ['street', 'number', 'name', 'er_qty', 'er_edition', 'monde_qty', 'magazines', 'mag_day', 'days', 'monde_days', 'door_code', 'note', 'status'];
+document.getElementById('csvFileInput').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rows = parseCsvRows(String(reader.result || '')); if (rows.length < 2) return;
+    const headers = rows[0]; state.csvParsed = { headers, rows: rows.slice(1) };
+    document.getElementById('csvMappingArea').innerHTML = `<div style="font-size:12.5px;color:#86EFAC;margin-bottom:8px;">Loaded ${rows.length - 1} rows. Verify column mapping:</div><div class="form-grid-2">${CSV_TARGET_FIELDS.map((field) => { const autoIdx = headers.findIndex((h) => h.toLowerCase().trim() === field); return `<div><label class="field-label" style="margin:4px 0 2px;">${field}</label><select class="select-input" data-csv-map="${field}"><option value="-1">— skip —</option>${headers.map((h, idx) => `<option value="${idx}" ${idx === autoIdx ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}</select></div>`; }).join('')}</div>`;
+    document.getElementById('csvRunBtn').disabled = false;
+  };
+  reader.readAsText(file);
+});
+
+document.getElementById('csvRunBtn').addEventListener('click', async () => {
+  if (!state.csvParsed || !state.activeRouteId) return;
+  const btn = document.getElementById('csvRunBtn'); const statusEl = document.getElementById('csvImportStatus');
+  const doGeocode = document.getElementById('csvGeocodeCheck').checked; btn.disabled = true;
+  const map = {}; document.querySelectorAll('[data-csv-map]').forEach((s) => { map[s.dataset.csvMap] = Number(s.value); });
+  const payload = []; const rows = state.csvParsed.rows;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]; const get = (f) => (map[f] >= 0 ? String(r[map[f]] || '').trim() : '');
+    const street = get('street'); const number = get('number'); const name = get('name');
+    if (!street && !name) continue;
+    const rawSt = get('status').toLowerCase();
+    let lat = null, lng = null;
+    if (doGeocode && street) { statusEl.textContent = `Geocoding ${i + 1} / ${rows.length}…`; const geo = await geocodeAddress(number, street); if (geo) { lat = geo.lat; lng = geo.lng; } await new Promise((res) => setTimeout(res, 110)); }
+    payload.push({ route_id: state.activeRouteId, sort_order: (i + 1) * 10, street, number, building_key: makeBuildingKey(street, number), name, er_qty: Number(get('er_qty')) || 0, er_edition: get('er_edition'), monde_qty: Number(get('monde_qty')) || 0, magazines: formatMagazinesForDb(get('magazines')), mag_day: get('mag_day'), days: get('days') || 'LMMJVSD', monde_days: get('monde_days'), door_code: get('door_code'), note: get('note'), status: rawSt === 'stopped' ? 'stopped' : rawSt === 'new' ? 'new' : 'active', lat, lng });
+  }
+  statusEl.textContent = `Uploading ${payload.length} clients to Supabase…`;
+  try {
+    for (let i = 0; i < payload.length; i += 100) { const { error } = await sb.from('clients').insert(payload.slice(i, i + 100)); if (error) throw error; }
+    closeModal('csvImportModal'); showToast(`Imported ${payload.length} clients!`); await loadActiveRoute(true, true);
+  } catch (err) { statusEl.textContent = `Error: ${err.message}`; }
+  finally { btn.disabled = false; }
+});
+
+let swipeState = null;
+function resetCardSwipe(s) {
+  if (!s || !s.card) return;
+  if (s.rafId) { cancelAnimationFrame(s.rafId); s.rafId = null; }
+  s.card.style.transition = 'transform 180ms ease-out';
+  s.card.style.transform = 'translate3d(0, 0, 0)';
+  if (s.wrapper) s.wrapper.classList.remove('swiping-left', 'swiping-right');
+}
+
+document.addEventListener('touchstart', (e) => {
+  if (!state.session || e.touches.length !== 1) return;
+  if (e.target.closest('.drag-handle, button, a, input, textarea, select, label, .modal-backdrop, .leaflet-container, [data-map-canvas], canvas')) return;
+  const touch = e.touches[0];
+  const bldgCard = e.target.closest('#activeBldgCard');
+  if (bldgCard) { bldgCard.style.transition = 'none'; swipeState = { kind: 'carousel', card: bldgCard, startX: touch.clientX, startY: touch.clientY, dx: 0, dy: 0, pendingDx: 0, rafId: null, locked: false, cancelled: false }; return; }
+  const clientCard = e.target.closest('.client-card');
+  if (clientCard) { clientCard.style.transition = 'none'; swipeState = { kind: 'client', card: clientCard, wrapper: clientCard.closest('.swipe-wrapper'), id: clientCard.dataset.cardId, startX: touch.clientX, startY: touch.clientY, dx: 0, dy: 0, pendingDx: 0, rafId: null, locked: false, cancelled: false }; return; }
+  const walletCard = e.target.closest('.wallet-card');
+  if (walletCard) { walletCard.style.transition = 'none'; swipeState = { kind: 'wallet', card: walletCard, wrapper: walletCard.closest('.wallet-swipe-wrapper'), batchType: walletCard.dataset.walletType, week: walletCard.dataset.walletWeek, startX: touch.clientX, startY: touch.clientY, dx: 0, dy: 0, pendingDx: 0, rafId: null, locked: false, cancelled: false }; return; }
+  if (e.target.closest('.controls-row') || state.activeTab === 'navigate') return;
+  swipeState = { kind: 'tab', startX: touch.clientX, startY: touch.clientY, dx: 0, dy: 0, locked: false, cancelled: false };
+}, { passive: true });
+
+document.addEventListener('touchmove', (e) => {
+  if (!swipeState || swipeState.cancelled || e.touches.length !== 1) return;
+  const touch = e.touches[0]; const dx = touch.clientX - swipeState.startX; const dy = touch.clientY - swipeState.startY;
+  swipeState.dy = dy;
+  if (swipeState.kind === 'tab') {
+    if (!swipeState.locked) { if (Math.abs(dy) > 12 && Math.abs(dx) <= Math.abs(dy) * 1.8) { swipeState.cancelled = true; return; } if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.8) swipeState.locked = true; }
+    if (swipeState.locked) swipeState.dx = dx;
+    return;
+  }
+  if (!swipeState.locked) { if (Math.abs(dy) > 10 && Math.abs(dx) <= Math.abs(dy) * 2) { swipeState.cancelled = true; return; } if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 2) swipeState.locked = true; }
+  if (swipeState.locked) {
+    const clamped = Math.max(-140, Math.min(140, dx)); swipeState.dx = clamped; swipeState.pendingDx = clamped;
+    if (!swipeState.rafId) {
+      const s = swipeState;
+      s.rafId = requestAnimationFrame(() => {
+        s.rafId = null; if (s !== swipeState) return;
+        s.card.style.transform = `translate3d(${s.pendingDx}px, 0, 0)`;
+        if (s.wrapper) { s.wrapper.classList.toggle('swiping-left', s.pendingDx < -15); s.wrapper.classList.toggle('swiping-right', s.pendingDx > 15); }
+      });
+    }
+  }
+}, { passive: true });
+
+function finishSwipe() {
+  if (!swipeState) return;
+  const s = swipeState; swipeState = null;
+  if (s.kind === 'tab') {
+    if (!s.cancelled && s.locked && Math.abs(s.dx) > 70 && Math.abs(s.dx) > Math.abs(s.dy) * 1.8) {
+      const idx = TAB_ORDER.indexOf(state.activeTab);
+      if (s.dx < -70 && idx < TAB_ORDER.length - 1) setTab(TAB_ORDER[idx + 1], { batchFilter: null });
+      else if (s.dx > 70 && idx > 0) setTab(TAB_ORDER[idx - 1], { batchFilter: null });
+    }
+    return;
+  }
+  resetCardSwipe(s);
+  if (!s.cancelled && s.locked && Math.abs(s.dx) > Math.abs(s.dy) * 2) {
+    if (s.kind === 'carousel') {
+      const groups = groupClientsByBuilding(getClientsForDay(getTodayIndex()));
+      if (s.dx < -60 && state.navActiveIdx < groups.length - 1) navCtrl.manualSelect(state.navActiveIdx + 1);
+      else if (s.dx > 60 && state.navActiveIdx > 0) navCtrl.manualSelect(state.navActiveIdx - 1);
+    } else if (s.kind === 'client') {
+      if (s.dx < -90) openMissedModal(s.id); else if (s.dx > 90) openClientModal(s.id);
+    } else if (s.kind === 'wallet') {
+      const label = s.batchType === 'thu' ? 'Thursday Magazines' : 'Monday Magazines';
+      if (s.dx < -90) updateMagBatch(s.batchType, s.week, { status: 'postponed', assigned_day: null, delivered_date: null }, t().batchPostponed(label));
+      else if (s.dx > 90) { const todayIdx = getTodayIndex(); updateMagBatch(s.batchType, s.week, { status: 'pending', assigned_day: I18N.en.daysShort[todayIdx], delivered_date: null }, t().batchAssignedToday(label, t().daysFull[todayIdx])); }
+    }
+  }
+}
+document.addEventListener('touchend', finishSwipe);
+document.addEventListener('touchcancel', () => { if (!swipeState) return; const s = swipeState; swipeState = null; resetCardSwipe(s); });
+
+let dragState = null;
+document.addEventListener('pointerdown', (e) => {
+  const handle = e.target.closest('.drag-handle'); if (!handle) return;
+  e.preventDefault(); const card = handle.closest('.client-card'); if (!card) return;
+  const rect = card.getBoundingClientRect(); const ghost = card.cloneNode(true);
+  ghost.classList.add('drag-ghost', 'dragging'); ghost.style.top = rect.top + 'px'; document.body.appendChild(ghost);
+  const indicator = document.createElement('div'); indicator.className = 'drop-indicator';
+  dragState = { id: handle.dataset.dragId, ghost, indicator, offsetY: e.clientY - rect.top, targetIndex: null };
+  handle.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', (e) => {
+  if (!dragState) return;
+  dragState.ghost.style.top = e.clientY - dragState.offsetY + 'px';
+  const routeEl = document.getElementById('routeList'); if (!routeEl) return;
+  const items = Array.from(routeEl.querySelectorAll('.swipe-wrapper'));
+  let insertIdx = items.length;
+  for (let i = 0; i < items.length; i++) { const r = items[i].getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) { insertIdx = i; break; } }
+  dragState.targetIndex = insertIdx;
+  if (insertIdx < items.length) routeEl.insertBefore(dragState.indicator, items[insertIdx]); else routeEl.appendChild(dragState.indicator);
+});
+document.addEventListener('pointerup', () => {
+  if (!dragState) return;
+  const { id, ghost, indicator, targetIndex } = dragState;
+  ghost.remove(); indicator.remove(); dragState = null;
+  if (targetIndex !== null) commitClientPosition(id, targetIndex);
+});
+
+async function commitClientPosition(clientId, targetVisibleIndex) {
+  const visible = getVisibleClientsList().filter((c) => c.id !== clientId);
+  const moved = state.clients.find((c) => c.id === clientId); if (!moved) return;
+  const prev = targetVisibleIndex > 0 ? visible[targetVisibleIndex - 1] : null;
+  const next = targetVisibleIndex < visible.length ? visible[targetVisibleIndex] : null;
+  let newOrder = !prev && !next ? 10 : !prev ? Math.max(1, (next.sort_order || 10) - 10) : !next ? (prev.sort_order || 0) + 10 : Math.round(((prev.sort_order || 0) + (next.sort_order || 0)) / 2);
+  const needsRespace = (prev && newOrder === prev.sort_order) || (next && newOrder === next.sort_order);
+  moved.status = 'active'; moved.sort_order = newOrder;
+  let updates;
+  if (needsRespace) {
+    const activeSorted = state.clients.filter((c) => c.status === 'active' && c.id !== clientId).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+    activeSorted.splice(prev ? activeSorted.findIndex((c) => c.id === prev.id) + 1 : 0, 0, moved);
+    updates = activeSorted.map((c, idx) => { c.sort_order = (idx + 1) * 10; return { id: c.id, sort_order: c.sort_order, status: 'active' }; });
+  } else updates = [{ id: moved.id, sort_order: moved.sort_order, status: 'active' }];
+  persistCurrentCache(); render(false); showToast(t().orderSaved);
+  await mutateOrQueue({ type: 'batchUpdateOrder', updates });
+}
+
+let lastScrollY = window.scrollY; let scrollTicking = false;
+window.addEventListener('scroll', () => {
+  if (scrollTicking || state.activeTab === 'navigate') return;
+  scrollTicking = true;
+  requestAnimationFrame(() => {
+    const nav = document.getElementById('bottomNav'); const y = window.scrollY;
+    const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+    if (y < 40 || atBottom || y < lastScrollY - 8) nav.classList.remove('nav-hidden');
+    else if (y > lastScrollY + 18) nav.classList.add('nav-hidden');
+    lastScrollY = y; scrollTicking = false;
+  });
+}, { passive: true });
+
+let wakeLockSentinel = null;
+async function toggleWakeLock() {
+  if (!('wakeLock' in navigator)) { showToast(t().wakeUnsupported); return; }
+  if (state.wakeLockEnabled) { state.wakeLockEnabled = false; if (wakeLockSentinel) { try { await wakeLockSentinel.release(); } catch {} wakeLockSentinel = null; } renderNavAndHeader(); showToast(t().wakeOff); }
+  else { try { wakeLockSentinel = await navigator.wakeLock.request('screen'); state.wakeLockEnabled = true; renderNavAndHeader(); showToast(t().wakeOn); } catch { showToast(t().wakeUnsupported); } }
+}
+
+document.addEventListener('click', async (e) => {
+  const navBtn = e.target.closest('.nav-item'); if (navBtn) { setTab(navBtn.dataset.tab, { batchFilter: null }); return; }
+  if (e.target.closest('[data-start-route]')) { await startOrResumeSession(); return; }
+  if (e.target.closest('[data-open-clients]')) { setTab('clients', { day: getTodayIndex(), batchFilter: null }); return; }
+  if (e.target.closest('[data-goto-settings]')) { setTab('settings'); return; }
+  if (e.target.id === 'navPrevBldgBtn') { navCtrl.manualSelect(state.navActiveIdx - 1); return; }
+  if (e.target.id === 'navNextBldgBtn') { navCtrl.manualSelect(state.navActiveIdx + 1); return; }
+  if (e.target.id === 'navRecenterBtn') { navCtrl.recenter(); return; }
+  if (e.target.id === 'navStyleBtn') { state.navHud.styleKey = navCtrl.toggleStyle(); renderNavHudOnly(); return; }
+  if (e.target.id === 'navStopsDrawerBtn') { openStopsDrawer(); return; }
+  const delivBtn = e.target.closest('[data-nav-deliver]'); if (delivBtn) { toggleDeliveredForClient(delivBtn.dataset.navDeliver); return; }
+  const missBtn = e.target.closest('[data-nav-missed]'); if (missBtn) { openMissedModal(missBtn.dataset.navMissed); return; }
+  const drawerSt = e.target.closest('[data-drawer-status]'); if (drawerSt) { state.stopsDrawerStatus = drawerSt.dataset.drawerStatus; renderStopsDrawerContents(); return; }
+  const drawerPub = e.target.closest('[data-drawer-pub]'); if (drawerPub) { state.stopsDrawerPub = drawerPub.dataset.drawerPub; renderStopsDrawerContents(); return; }
+  const jumpBldg = e.target.closest('[data-jump-bldg]'); if (jumpBldg) { closeModal('stopsDrawerModal'); navCtrl.manualSelect(Number(jumpBldg.dataset.jumpBldg)); return; }
+  const dayBtn = e.target.closest('.day-pill'); if (dayBtn && dayBtn.dataset.day !== undefined) { state.selectedDay = Number(dayBtn.dataset.day); state.activeBatchFilter = null; render(false); return; }
+  const pubBtn = e.target.closest('[data-pub-filter]'); if (pubBtn) { state.pubFilter = pubBtn.dataset.pubFilter; render(false); return; }
+  const viewBatchBtn = e.target.closest('[data-view-batch]'); if (viewBatchBtn) { setTab('clients', { batchFilter: viewBatchBtn.dataset.viewBatch }); return; }
+  if (e.target.id === 'exitBatchFilterBtn') { state.activeBatchFilter = null; render(false); return; }
+  const deliverBatchBtn = e.target.closest('[data-deliver-batch]'); if (deliverBatchBtn) { const bt = deliverBatchBtn.dataset.deliverBatch; const wk = deliverBatchBtn.dataset.week; await updateMagBatch(bt, wk, { status: 'delivered', delivered_date: todayIso(), assigned_day: null }, t().batchMarked(bt === 'thu' ? 'Thursday Magazines' : 'Monday Magazines')); return; }
+  const placeBtn = e.target.closest('[data-place-id]'); if (placeBtn) { e.stopPropagation(); openPlaceModal(placeBtn.dataset.placeId); return; }
+  if (e.target.id === 'finishTourBtn') { openFinishModal(); return; }
+  const reasonBtn = e.target.closest('.reason-btn'); if (reasonBtn) { state.selectedReason = reasonBtn.dataset.reason; document.querySelectorAll('.reason-btn').forEach((b) => b.classList.remove('selected')); reasonBtn.classList.add('selected'); return; }
+  const langBtn = e.target.closest('[data-set-lang]'); if (langBtn) { state.lang = langBtn.dataset.setLang; localStorage.setItem(LS.LANG, state.lang); render(false); return; }
+  if (e.target.id === 'deleteProfilePhotoBtn') { state.profile.photo = ''; saveProfile(); render(false); showToast(t().photoDeleted); return; }
+  if (e.target.id === 'saveProfileBtn') { const inp = document.getElementById('profileNameInput'); if (inp) state.profile.name = inp.value.trim(); saveProfile(); renderNavAndHeader(); showToast(t().profileSaved); return; }
+  if (e.target.id === 'copyRelayBtn') { const code = document.getElementById('relayEmailCode'); if (code && navigator.clipboard) { await navigator.clipboard.writeText(code.textContent); showToast('Relay email copied!'); } return; }
+  if (e.target.id === 'openPasteEmailBtn') { document.getElementById('pasteEmailInput').value = ''; document.getElementById('pasteEmailResult').textContent = ''; openModal('pasteEmailModal'); return; }
+  if (e.target.id === 'openCsvImportBtn') { state.csvParsed = null; document.getElementById('csvFileInput').value = ''; document.getElementById('csvMappingArea').innerHTML = ''; document.getElementById('csvImportStatus').textContent = ''; document.getElementById('csvRunBtn').disabled = true; openModal('csvImportModal'); return; }
+  if (e.target.id === 'createRouteBtn') {
+    const name = document.getElementById('newRouteName').value.trim(); const toursRaw = document.getElementById('newRouteTours').value.trim(); if (!name) return;
+    try {
+      const created = await createRouteRpc({ name, depotTourCodes: toursRaw ? toursRaw.split(',').map((s) => s.trim()).filter(Boolean) : [], language: state.lang });
+      state.routes.push(created); state.activeRoute = created; state.activeRouteId = created.id; localStorage.setItem(LS.ACTIVE_ROUTE, created.id);
+      showToast(`Route "${created.name}" created!`); await loadActiveRoute(true, true); setTab('home');
+    } catch (err) { showToast(`Error: ${err.message}`); }
+    return;
+  }
+  if (e.target.id === 'inviteSubBtn') {
+    const email = document.getElementById('subEmail').value.trim(); const from = document.getElementById('subFrom').value; const until = document.getElementById('subUntil').value;
+    if (!email || !state.activeRouteId) return;
+    try {
+      await inviteRouteMember({ routeId: state.activeRouteId, email, role: 'substitute', activeFrom: from ? new Date(from + 'T00:00:00').toISOString() : undefined, activeUntil: until ? new Date(until + 'T23:59:59').toISOString() : null });
+      state.routeMembers = await fetchRouteMembers(state.activeRouteId); render(false); showToast(`Invited ${email}`);
+    } catch (err) { showToast(`Invite failed: ${err.message}`); }
+    return;
+  }
+  const remMem = e.target.closest('[data-remove-member]'); if (remMem) { try { await removeRouteMember(remMem.dataset.removeMember); state.routeMembers = await fetchRouteMembers(state.activeRouteId); render(false); showToast('Member removed'); } catch (err) { showToast(err.message); } return; }
+  if (e.target.id === 'forceFullSyncBtn') { await loadActiveRoute(true, false); return; }
+  if (e.target.id === 'signOutBtn') { await signOut(); return; }
+  if (e.target.classList.contains('modal-backdrop')) e.target.classList.remove('open');
+});
+
+document.addEventListener('change', async (e) => {
+  if (e.target.id === 'routeSwitcher') { state.activeRouteId = e.target.value; localStorage.setItem(LS.ACTIVE_ROUTE, state.activeRouteId); await loadActiveRoute(false, false); return; }
+  if (e.target.id === 'toggleMapTurns') { state.riding.mapTurnsWithMe = e.target.checked; saveRiding(); }
+  if (e.target.id === 'toggleSpoken') { state.riding.spokenArrivals = e.target.checked; saveRiding(); }
+  if (e.target.id === 'toggleAutoAdvance') { state.riding.autoAdvance = e.target.checked; saveRiding(); }
+});
+
+document.getElementById('stopsDrawerSearch').addEventListener('input', (e) => { state.stopsDrawerSearch = e.target.value; renderStopsDrawerContents(); });
+document.getElementById('wakeLockBtn').addEventListener('click', toggleWakeLock);
+document.getElementById('addClientBtn').addEventListener('click', () => openClientModal(null));
+document.getElementById('reorderToggleBtn').addEventListener('click', () => { state.reorderMode = !state.reorderMode; showToast(state.reorderMode ? t().reorderOn : t().reorderOff); render(false); });
+document.getElementById('syncBtn').addEventListener('click', () => loadActiveRoute(false, false));
+document.getElementById('missedCancelBtn').addEventListener('click', () => closeModal('missedModal'));
+document.getElementById('missedConfirmBtn').addEventListener('click', confirmMissed);
+document.getElementById('clientCancelBtn').addEventListener('click', () => closeModal('clientModal'));
+document.getElementById('clientSaveBtn').addEventListener('click', saveClientFromModal);
+document.getElementById('stopClientBtn').addEventListener('click', stopEditingClient);
+document.getElementById('finishCancelBtn').addEventListener('click', () => closeModal('finishModal'));
+document.getElementById('finishConfirmBtn').addEventListener('click', confirmFinishTour);
+document.getElementById('placeCancelBtn').addEventListener('click', () => closeModal('placeModal'));
+document.getElementById('placeConfirmBtn').addEventListener('click', () => { const idx = Number(document.getElementById('placeSelect').value) || 0; const id = state.placeClientId; closeModal('placeModal'); if (id) commitClientPosition(id, idx); });
+document.getElementById('stopsDrawerCloseBtn').addEventListener('click', () => closeModal('stopsDrawerModal'));
+document.getElementById('pasteEmailCancelBtn').addEventListener('click', () => closeModal('pasteEmailModal'));
+document.getElementById('csvCancelBtn').addEventListener('click', () => closeModal('csvImportModal'));
+
+document.getElementById('pasteEmailRunBtn').addEventListener('click', async () => {
+  const raw = document.getElementById('pasteEmailInput').value.trim(); const resEl = document.getElementById('pasteEmailResult');
+  if (!raw || !state.activeRoute) return;
+  resEl.textContent = 'Parsing & syncing to Supabase…';
+  try {
+    const sum = await parseAndApplyPastedEmail({ rawText: raw, route: state.activeRoute, existingClients: state.clients });
+    resEl.textContent = `Done: ${sum.newSubs} new, ${sum.stops} stopped, ${sum.mondeUpdated} Le Monde updated, ${sum.messages} messages${sum.mairieCount !== null ? `, Mairie=${sum.mairieCount}` : ''}.`;
+    await loadActiveRoute(true, true);
+  } catch (err) { resEl.textContent = `Error: ${err.message}`; }
+});
+
+window.addEventListener('online', () => { renderNavAndHeader(); if (state.activeRouteId) loadActiveRoute(false, true); });
+window.addEventListener('offline', renderNavAndHeader);
+
+try { history.replaceState({ tab: 'home', batchFilter: null }, ''); } catch {}
+if ('serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let swReloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController || swReloading) return; swReloading = true; window.location.reload(); });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+  });
+}
+
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_OUT' || !session) { navCtrl.unmount(); state.session = null; state.user = null; state.routes = []; state.activeRoute = null; render(true); }
+  else if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') { if (!state.session || state.session.user.id !== session.user.id) onSignedIn(session); }
+});
+
+getCurrentSession().then((session) => { if (session) onSignedIn(session); else render(true); }).catch(() => render(true));

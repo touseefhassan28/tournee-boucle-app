@@ -252,7 +252,22 @@ const LS = {
   ACTIVE_ROUTE: 'tb_p2_active_route',
   SEEN_MSGS: 'tb_p2_seen_msgs',
   RIDING: 'tb_p2_riding_prefs',
+  NAV_IDX: 'tb_p2_nav_idx',
 };
+
+function loadTodayNavIdx() {
+  const saved = loadJson(LS.NAV_IDX, null);
+  if (saved && saved.date === todayIso() && Number.isInteger(saved.idx) && saved.idx >= 0) {
+    return saved.idx;
+  }
+  return 0;
+}
+
+function saveTodayNavIdx(idx) {
+  try {
+    localStorage.setItem(LS.NAV_IDX, JSON.stringify({ date: todayIso(), idx: Math.max(0, Number(idx) || 0) }));
+  } catch {}
+}
 
 const TAB_ORDER = ['home', 'navigate', 'clients', 'mags', 'settings'];
 const BUSINESS_REGEX =
@@ -294,7 +309,7 @@ const state = {
   reorderMode: false,
   wakeLockEnabled: false,
   syncing: false,
-  navActiveIdx: 0,
+  navActiveIdx: loadTodayNavIdx(),
   navHud: { hasGps: false, mapUnavailable: false, distanceMeters: null, bearing: 0, styleKey: 'dark' },
   stopsDrawerStatus: 'todo',
   stopsDrawerPub: 'all',
@@ -608,7 +623,9 @@ const navCtrl = new NavigateController({
   getSettings: () => state.riding,
   onSelectIndex: (idx) => {
     state.navActiveIdx = idx;
+    saveTodayNavIdx(idx);
     renderNavCarouselOnly();
+    renderNavHudOnly();
   },
   onSpeak: (group) => {
     if (!('speechSynthesis' in window)) return;
@@ -635,9 +652,18 @@ window.__navCtrl = navCtrl;
 let geocodeBgRunning = false;
 async function geocodeMissingBuildings() {
   if (geocodeBgRunning || !navigator.onLine || !state.activeRouteId) return;
-  const missing = groupClientsByBuilding(getClientsForDay(getTodayIndex())).filter(
-    (g) => (g.lat == null || g.lng == null) && g.street
+  // Prioritize today's scheduled stops first, then geocode all remaining active buildings (Mon/Thu/Sun)
+  const todayGroups = groupClientsByBuilding(getClientsForDay(getTodayIndex()));
+  const allActiveGroups = groupClientsByBuilding(
+    state.clients.filter((c) => c.status === 'active').sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
   );
+  const seenKeys = new Set();
+  const missing = [];
+  for (const g of [...todayGroups, ...allActiveGroups]) {
+    if (seenKeys.has(g.key)) continue;
+    seenKeys.add(g.key);
+    if ((g.lat == null || g.lng == null) && g.street) missing.push(g);
+  }
   if (!missing.length) return;
   geocodeBgRunning = true;
   let updatedAny = false;
@@ -701,7 +727,7 @@ function getClientsForDay(dayIdx) {
 }
 
 function getVisibleClientsList() {
-  const q = state.search.trim().toLowerCase();
+  const q = normalizeStr(state.search);
   return state.clients
     .filter((c) => c.status === 'active')
     .filter((c) => {
@@ -711,7 +737,7 @@ function getVisibleClientsList() {
     .filter((c) => clientMatchesPubFilter(c, state.pubFilter, state.selectedDay))
     .filter((c) => {
       if (!q) return true;
-      const hay = `${c.number} ${c.street} ${c.name} ${formatMagazinesToString(c.magazines)} ${c.er_edition} ${c.note}`.toLowerCase();
+      const hay = normalizeStr(`${c.number} ${c.street} ${c.name} ${formatMagazinesToString(c.magazines)} ${c.er_edition} ${c.note}`);
       return hay.includes(q);
     })
     .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
@@ -1246,7 +1272,11 @@ function renderHomeView(animate) {
   const totalStops = todayClients.length;
   const missedCount = getMissedClientsToday().length;
   const deliveredCount = getDeliveredCountToday();
-  const progressRatio = totalStops > 0 ? Math.max(0.06, Math.min(1, (deliveredCount + missedCount) / totalStops)) : 0;
+  const passedStopsByNavIdx = groupClientsByBuilding(todayClients)
+    .slice(0, state.navActiveIdx)
+    .reduce((sum, g) => sum + g.clients.length, 0);
+  const progressDone = Math.max(deliveredCount, passedStopsByNavIdx) + missedCount;
+  const progressRatio = totalStops > 0 ? Math.max(0.06, Math.min(1, progressDone / totalStops)) : 0;
 
   const isRunning = Boolean(sess && sess.started_at && !sess.finished_at);
   const elapsedStr = isRunning ? formatDuration(Date.now() - new Date(sess.started_at).getTime()) : '00:00:00';
@@ -1386,7 +1416,8 @@ function renderNavHudOnly() {
 
   if (turnBanner) {
     const turn = state.navHud.turn;
-    if (turn && state.navHud.hasGps && !state.navHud.mapUnavailable) {
+    const activeGroup = groups[state.navActiveIdx] || null;
+    if (turn && activeGroup && turn.stopKey === activeGroup.key && state.navHud.hasGps && !state.navHud.mapUnavailable) {
       turnBanner.style.display = 'flex';
       turnBanner.className = 'nav-turn-banner';
       turnBanner.innerHTML = `
@@ -1399,13 +1430,6 @@ function renderNavHudOnly() {
           <span class="turn-eta-min">${turn.etaMinutes} min</span>
           <span class="turn-eta-stop">stop ${state.navActiveIdx + 1}</span>
         </span>
-      `;
-    } else if (state.navHud.hasGps && state.navHud.distanceMeters != null && !state.navHud.mapUnavailable) {
-      turnBanner.style.display = 'inline-flex';
-      turnBanner.className = 'nav-turn-minimal';
-      turnBanner.innerHTML = `
-        <span class="turn-mini-arrow" style="transform:rotate(${state.navHud.bearing}deg);">↑</span>
-        <span>${escapeHtml(formatCueDistance(state.navHud.distanceMeters))} · stop ${state.navActiveIdx + 1}</span>
       `;
     } else {
       turnBanner.style.display = 'none';
@@ -1464,8 +1488,9 @@ function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
   const variant = anyMag && anyMonde ? 'card-monde-mag' : anyMag ? 'card-mag' : '';
   const door = cleanDoorCode(g.door_code);
 
+  const multiCls = g.clients.length > 1 ? 'multi-client' : '';
   return `
-    <div class="bldg-card ${variant}" ${isCurrent ? 'id="activeBldgCard"' : ''}>
+    <div class="bldg-card ${variant} ${multiCls}" ${isCurrent ? 'id="activeBldgCard"' : ''}>
       <div class="bldg-nav-row">
         <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navPrevBldgBtn"' : ''} type="button" aria-label="Previous stop" ${idx === 0 ? 'disabled' : ''}>‹</button>
         <button class="bldg-stop-trigger pressable" ${isCurrent ? 'id="navStopCounterBtn"' : ''} type="button">
@@ -1523,12 +1548,13 @@ function animateCarouselStep(delta) {
     return;
   }
   carouselAnimating = true;
-  track.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+  track.classList.add('is-animating');
+  track.style.transition = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
   track.style.transform = delta > 0 ? 'translate3d(-66.666667%, 0, 0)' : 'translate3d(0%, 0, 0)';
   setTimeout(() => {
     carouselAnimating = false;
     navCtrl.manualSelect(nextIdx);
-  }, 245);
+  }, 285);
 }
 
 function renderNavCarouselOnly() {
@@ -1551,7 +1577,7 @@ function renderNavCarouselOnly() {
   wrap.innerHTML = `
     <div id="navCarouselTrack" class="nav-carousel-track">
       <div class="nav-carousel-slot">${renderSingleBldgCardHtml(prevG, state.navActiveIdx - 1, groups.length, todayIdx, false)}</div>
-      <div class="nav-carousel-slot">${renderSingleBldgCardHtml(currG, state.navActiveIdx, groups.length, todayIdx, true)}</div>
+      <div class="nav-carousel-slot is-current">${renderSingleBldgCardHtml(currG, state.navActiveIdx, groups.length, todayIdx, true)}</div>
       <div class="nav-carousel-slot">${renderSingleBldgCardHtml(nextG, state.navActiveIdx + 1, groups.length, todayIdx, false)}</div>
     </div>
   `;
@@ -2426,7 +2452,7 @@ function renderStopsDrawerContents() {
       : '',
   ].join('');
 
-  const q = state.stopsDrawerSearch.trim().toLowerCase();
+  const q = normalizeStr(state.stopsDrawerSearch);
 
   const filtered = allGroups
     .map((g, idx) => ({ g, idx }))
@@ -2438,7 +2464,7 @@ function renderStopsDrawerContents() {
     })
     .filter(({ g }) => {
       if (!q) return true;
-      return `${g.number} ${g.street} ${g.clients.map((c) => c.name).join(' ')}`.toLowerCase().includes(q);
+      return normalizeStr(`${g.number} ${g.street} ${g.clients.map((c) => c.name).join(' ')}`).includes(q);
     });
 
   const dirSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
@@ -2634,7 +2660,8 @@ function resetCardSwipe(s) {
     s.rafId = null;
   }
   if (s.kind === 'carousel') {
-    s.card.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+    s.card.classList.remove('is-animating');
+    s.card.style.transition = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
     s.card.style.transform = 'translate3d(-33.333333%, 0, 0)';
     return;
   }
@@ -3004,11 +3031,13 @@ document.addEventListener('visibilitychange', () => {
   if (state.wakeLockEnabled && !wakeLockSentinel) {
     acquireWakeLock();
   }
-  // Midnight rollover check: reset selectedDay & routeSession if date changed overnight
+  // Midnight rollover check: reset selectedDay, navActiveIdx & routeSession if date changed overnight
   const nowDate = todayIso();
   if (nowDate !== state.lastDateIso) {
     state.lastDateIso = nowDate;
     state.selectedDay = getTodayIndex();
+    state.navActiveIdx = 0;
+    saveTodayNavIdx(0);
     state.routeSession = null;
     state.showDoneMissedList = false;
     if (state.activeRouteId) loadActiveRoute(false, true);

@@ -1,6 +1,6 @@
 {
-  "name": "Tournée Boucle",
-  "short_name": "Tournée",
+  "name": "MaTournée",
+  "short_name": "MaTournée",
   "description": "Offline-first daily newspaper and magazine delivery route app.",
   "start_url": "./index.html",
   "scope": "./",

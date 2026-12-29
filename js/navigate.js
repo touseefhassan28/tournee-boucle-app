@@ -542,6 +542,9 @@ export class NavigateController {
         this.hooks.onUpdateHud(this.getHudState());
       },
       () => {
+        // GPS denied or unavailable -> clear position & turn cue so banner auto-hides
+        this.currentPos = null;
+        this.turnCue = null;
         this.hooks.onUpdateHud(this.getHudState());
       },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
@@ -591,7 +594,7 @@ export class NavigateController {
   async maybeFetchTurnByTurn() {
     const groups = this.hooks.getGroups();
     const active = groups[this.activeIndex] || null;
-    if (!this.currentPos || !navigator.onLine || !active || active.lat == null || active.lng == null) {
+    if (!this.currentPos || !navigator.onLine || !active || !isValidCoord(active.lat, active.lng)) {
       if (this.turnCue) {
         this.turnCue = null;
         this.hooks.onUpdateHud(this.getHudState());
@@ -605,9 +608,17 @@ export class NavigateController {
       this.lastRouteFetch.lat != null
         ? haversineMeters(this.currentPos.lat, this.currentPos.lng, this.lastRouteFetch.lat, this.lastRouteFetch.lng)
         : Infinity;
-    if (sameStop && now - this.lastRouteFetch.ts < 12000 && moved < 20) return;
+
+    // Immediately clear stale cue from a previous stop so it never sticks across stops
+    if (!sameStop && this.turnCue && this.turnCue.stopKey !== active.key) {
+      this.turnCue = null;
+      this.hooks.onUpdateHud(this.getHudState());
+    }
+
+    if (sameStop && now - this.lastRouteFetch.ts < 10000 && moved < 15) return;
 
     this.lastRouteFetch = { key: active.key, ts: now, lat: this.currentPos.lat, lng: this.currentPos.lng };
+    const reqKey = active.key;
     if (this.routeAbort) {
       try { this.routeAbort.abort(); } catch {}
     }
@@ -616,15 +627,28 @@ export class NavigateController {
     const timer = setTimeout(() => ctrl.abort(), 4000);
 
     try {
-      const url = `https://router.project-osrm.org/route/v1/foot/${this.currentPos.lng},${this.currentPos.lat};${active.lng},${active.lat}?steps=true&overview=false`;
+      const url = `https://router.project-osrm.org/route/v1/foot/${this.currentPos.lng},${this.currentPos.lat};${Number(active.lng)},${Number(active.lat)}?steps=true&overview=false`;
       const res = await fetch(url, { signal: ctrl.signal });
       clearTimeout(timer);
-      if (!res.ok) return;
+      if (!res.ok) {
+        this.turnCue = null;
+        this.hooks.onUpdateHud(this.getHudState());
+        return;
+      }
       const data = await res.json();
+      // Ignore stale response if active stop changed while request was in flight
+      const currentGroups = this.hooks.getGroups();
+      const currentActive = currentGroups[this.activeIndex];
+      if (!currentActive || currentActive.key !== reqKey) return;
+
       const route = data && data.routes && data.routes[0];
       const leg = route && route.legs && route.legs[0];
       const steps = leg && Array.isArray(leg.steps) ? leg.steps : [];
-      if (!steps.length) return;
+      if (!steps.length || !Number.isFinite(route.distance)) {
+        this.turnCue = null;
+        this.hooks.onUpdateHud(this.getHudState());
+        return;
+      }
 
       const step = steps.length > 1 && steps[0].maneuver && steps[0].maneuver.type === 'depart' && (steps[0].distance || 0) < 10
         ? steps[1]
@@ -665,6 +689,7 @@ export class NavigateController {
       }
 
       this.turnCue = {
+        stopKey: reqKey,
         arrow,
         instruction,
         distanceMeters: Math.round(step.distance || route.distance || 0),
@@ -673,6 +698,10 @@ export class NavigateController {
       this.hooks.onUpdateHud(this.getHudState());
     } catch {
       clearTimeout(timer);
+      if (this.turnCue && this.turnCue.stopKey !== reqKey) {
+        this.turnCue = null;
+        this.hooks.onUpdateHud(this.getHudState());
+      }
     }
   }
 

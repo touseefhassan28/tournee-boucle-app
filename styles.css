@@ -1087,6 +1087,13 @@ body.nav-mode main {
   z-index: 15;
   max-width: 640px;
   margin: 0 auto;
+  transition: transform 240ms ease-out, opacity 200ms ease-out;
+  will-change: transform, opacity;
+}
+.nav-bottom-carousel.map-interacting {
+  transform: translateY(110%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .bldg-card {
@@ -1112,9 +1119,72 @@ body.nav-mode main {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-muted);
   font-weight: 700;
+}
+.bldg-nav-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bldg-chev-btn {
+  width: 30px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-pill);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.bldg-chev-btn:disabled { opacity: 0.35; cursor: default; }
+.bldg-stop-trigger {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.bldg-next-preview {
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bldg-next-preview strong { color: var(--text); font-weight: 700; }
+
+.timer-pill.idle {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: var(--text-muted);
+}
+.timer-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.reset-timer-btn {
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  color: #FCA5A5;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .bldg-client-row {
@@ -1169,30 +1239,46 @@ body.nav-mode main {
 }
 
 .map-pin-marker {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: #2563EB;
-  border: 2.5px solid #FFFFFF;
+  border: 2px solid #FFFFFF;
   color: #FFFFFF;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
   cursor: pointer;
+  transition: width 160ms ease-out, height 160ms ease-out, background-color 160ms ease-out, opacity 160ms ease-out;
+}
+.map-pin-marker.compact {
+  width: 13px;
+  height: 13px;
+  border-width: 1.8px;
+  font-size: 0;
+}
+.map-pin-marker.upcoming {
+  width: 26px;
+  height: 26px;
+  background: #1D4ED8;
+  border-width: 2px;
+  font-size: 11px;
+  z-index: 3;
 }
 .map-pin-marker.active {
   width: 34px;
   height: 34px;
   background: #22D3EE;
+  border-width: 2.5px;
   color: #18191A;
-  font-size: 12.5px;
-  z-index: 5;
+  font-size: 13px;
+  z-index: 6;
 }
-.map-pin-marker.done { background: #16A34A; opacity: 0.72; }
-.map-pin-marker.missed { background: #EF4444; }
+.map-pin-marker.done { background: #64748B; opacity: 0.55; }
+.map-pin-marker.missed { background: #EF4444; opacity: 1; }
 .map-pin-marker.mag { background: #A855F7; }
 
 .user-gps-dot {

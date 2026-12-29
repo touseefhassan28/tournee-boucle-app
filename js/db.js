@@ -171,6 +171,11 @@ async function executeMutation(op) {
       if (error) throw error;
       return;
     }
+    case 'deleteSession': {
+      const { error } = await sb.from('route_sessions').delete().eq('id', op.payload.id);
+      if (error) throw error;
+      return;
+    }
     case 'updateRoute': {
       const { id, ...fields } = op.payload;
       const { error } = await sb.from('routes').update(fields).eq('id', id);

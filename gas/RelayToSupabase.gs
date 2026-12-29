@@ -413,10 +413,21 @@ function parseTourSections_(tourContent) {
       return;
     }
     if (mode === 'libres') {
-      buffer
-        .map((l) => l.trim())
-        .filter((l) => l.length > 2 && !/^aucun/i.test(l) && !/^tourn[ée]e\s*:/i.test(l))
-        .forEach((l) => out.messagesLibres.push(l));
+      // Group consecutive non-empty lines into one message block; split only on blank lines
+      const blocks = buffer
+        .join('\n')
+        .split(/\n\s*\n+/)
+        .map((blk) =>
+          blk
+            .split('\n')
+            .map((l) => l.trim())
+            .filter((l) => l.length > 0 && !/^aucun/i.test(l) && !/^tourn[ée]e\s*:/i.test(l))
+            .join(' ')
+            .replace(/\s{2,}/g, ' ')
+            .trim()
+        )
+        .filter((b) => b.length > 2);
+      blocks.forEach((b) => out.messagesLibres.push(b));
     } else if (mode === 'distribution') {
       const dist = parseDistributionSurListe_(buffer);
       out.mondeEntries.push(...dist.mondeEntries);
@@ -555,9 +566,14 @@ function stripAutoLinks_(rawText) {
     .replace(/\r\n/g, '\n')
     .replace(/<(?:https?:\/\/|mailto:)[^>]*>/gi, '')
     .split('\n')
-    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
-    .filter((line) => line.length > 0 && !/^(?:https?:\/\/\S+|mailto:\S+)$/i.test(line))
-    .join('\n');
+    .map((line) => {
+      const cleaned = line.replace(/[ \t]{2,}/g, ' ').trim();
+      if (/^(?:https?:\/\/\S+|mailto:\S+)$/i.test(cleaned)) return '';
+      return cleaned;
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function stripHtml_(html) {

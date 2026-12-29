@@ -384,7 +384,7 @@ function showToast(msg, undoOpts = null) {
     toastTimer = setTimeout(() => {
       el.classList.remove('show');
       flushPendingUndo();
-    }, 5000);
+    }, 4000);
   } else {
     btn.style.display = 'none';
     el.classList.add('show');
@@ -399,6 +399,7 @@ document.getElementById('toastUndoBtn').addEventListener('click', () => {
   pendingUndoRollback = null;
   document.getElementById('toast').classList.remove('show');
   if (rb) {
+    navigator.vibrate?.(25);
     rb();
     showToast(t().undone);
   }
@@ -613,6 +614,10 @@ const navCtrl = new NavigateController({
   onUpdateHud: (hud) => {
     state.navHud = hud;
     renderNavHudOnly();
+  },
+  onMapInteracting: (isHidden) => {
+    const el = document.getElementById('navBottomCarousel');
+    if (el) el.classList.toggle('map-interacting', Boolean(isHidden));
   },
 });
 
@@ -1108,7 +1113,7 @@ function renderHomeView(animate) {
   const progressRatio = totalStops > 0 ? Math.max(0.06, Math.min(1, (deliveredCount + missedCount) / totalStops)) : 0;
 
   const isRunning = Boolean(sess && sess.started_at && !sess.finished_at);
-  const elapsedStr = isRunning ? formatDuration(Date.now() - new Date(sess.started_at).getTime()) : '';
+  const elapsedStr = isRunning ? formatDuration(Date.now() - new Date(sess.started_at).getTime()) : '00:00:00';
   const baseline = (state.activeRoute && state.activeRoute.mairie_baseline) || 18;
   const mairieCount = state.activeRoute ? state.activeRoute.mairie_count : null;
   const unreadCount = getUnreadMessagesCount();
@@ -1128,8 +1133,11 @@ function renderHomeView(animate) {
           <span class="dash-card-title">${escapeHtml(t().startTodaysRoute)}</span>
           ${
             isRunning
-              ? `<span class="timer-pill"><span>●</span><span id="liveRouteTimer">${elapsedStr}</span></span>`
-              : `<span class="dash-card-meta">${escapeHtml(todayIso())}</span>`
+              ? `<span class="timer-controls">
+                   <span class="timer-pill"><span>●</span><span id="liveRouteTimer">${elapsedStr}</span></span>
+                   <button id="resetTimerBtn" class="reset-timer-btn pressable" type="button">Reset</button>
+                 </span>`
+              : `<span class="timer-pill idle">00:00:00</span>`
           }
         </div>
         <div class="hero-day">${escapeHtml(t().daysFull[todayIdx])}</div>
@@ -1190,7 +1198,7 @@ function renderNavigateShell() {
           <span id="navGpsPill" class="map-pill gps-wait">Waiting for GPS…</span>
           <div style="display:flex;gap:6px;">
             <button id="navStopsDrawerBtn" class="map-pill pressable" type="button">Stops</button>
-            <button id="navRecenterBtn" class="map-pill pressable" type="button">Re-centre</button>
+            <button id="navRecenterBtn" class="map-pill pressable" type="button" style="display:none;">Re-centre</button>
           </div>
         </div>
       </div>
@@ -1203,18 +1211,25 @@ function renderNavigateShell() {
 function renderNavHudOnly() {
   const bar = document.getElementById('navProgressBar');
   const gpsPill = document.getElementById('navGpsPill');
+  const recenterBtn = document.getElementById('navRecenterBtn');
   const compass = document.getElementById('navOfflineCompass');
   if (!bar) return;
 
   const todayClients = getClientsForDay(getTodayIndex());
   const groups = groupClientsByBuilding(todayClients);
-  const doneStops = todayClients.filter((c) => getClientTodayStatus(c.id) !== 'todo').length;
+  const passedStops = groups
+    .slice(0, state.navActiveIdx)
+    .reduce((sum, g) => sum + g.clients.length, 0);
   const km = computeRouteDistanceKm(groups);
 
   bar.innerHTML = `
-    <span>${doneStops} of ${todayClients.length} stops · ${km} km</span>
+    <span>${passedStops} of ${todayClients.length} stops · ${km} km</span>
     <span style="color:var(--text-muted);">${groups.length ? `${state.navActiveIdx + 1}/${groups.length} bldgs` : '0 bldgs'}</span>
   `;
+
+  if (recenterBtn) {
+    recenterBtn.style.display = state.navHud.showRecenter ? 'inline-flex' : 'none';
+  }
 
   if (gpsPill) {
     if (state.navHud.hasGps) {
@@ -1258,6 +1273,7 @@ function renderNavCarouselOnly() {
 
   state.navActiveIdx = Math.max(0, Math.min(groups.length - 1, state.navActiveIdx));
   const g = groups[state.navActiveIdx];
+  const nextGroup = state.navActiveIdx + 1 < groups.length ? groups[state.navActiveIdx + 1] : null;
   const anyMag = g.clients.some((c) => isMagActiveOnDay(c, todayIdx, null));
   const anyMonde = g.clients.some((c) => isMondeActiveOnDay(c, todayIdx));
   const variant = anyMag && anyMonde ? 'card-monde-mag' : anyMag ? 'card-mag' : '';
@@ -1266,17 +1282,17 @@ function renderNavCarouselOnly() {
   wrap.innerHTML = `
     <div class="bldg-card ${variant}" id="activeBldgCard">
       <div class="bldg-nav-row">
-        <button class="small-btn pressable" id="navPrevBldgBtn" ${state.navActiveIdx === 0 ? 'disabled' : ''}>◀ Prev</button>
-        <span>Stop ${state.navActiveIdx + 1} / ${groups.length}${g.clients.length > 1 ? ` · ${g.clients.length} clients` : ''}</span>
-        <button class="small-btn pressable" id="navNextBldgBtn" ${state.navActiveIdx >= groups.length - 1 ? 'disabled' : ''}>Next ▶</button>
+        <span class="bldg-nav-controls">
+          <button class="bldg-chev-btn pressable" id="navPrevBldgBtn" type="button" aria-label="Previous stop" ${state.navActiveIdx === 0 ? 'disabled' : ''}>‹</button>
+          <button class="bldg-stop-trigger pressable" id="navStopCounterBtn" type="button">Stop ${state.navActiveIdx + 1} / ${groups.length}</button>
+          <button class="bldg-chev-btn pressable" id="navNextBldgBtn" type="button" aria-label="Next stop" ${state.navActiveIdx >= groups.length - 1 ? 'disabled' : ''}>›</button>
+        </span>
+        <span>${g.clients.length > 1 ? `${g.clients.length} clients` : 'Swipe card ‹ ›'}</span>
       </div>
       <div class="card-street-row">
         ${g.number ? `<span class="house-badge">${escapeHtml(g.number)}</span>` : ''}
         <span class="street-pill">${escapeHtml(g.street || '—')}</span>
         ${door ? `<span class="door-pill">${escapeHtml(door)}</span>` : ''}
-        <a class="map-pin-btn pressable" href="${buildMapsUrl(g)}" target="_blank" rel="noopener noreferrer" aria-label="Maps">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        </a>
       </div>
       ${g.clients
         .map((c) => {
@@ -1289,23 +1305,24 @@ function renderNavCarouselOnly() {
                 <span class="client-identity">
                   <span class="client-name">${escapeHtml(c.name || '—')}</span>
                 </span>
-                ${st === 'delivered' ? `<span class="delivered-inline-pill">✓ Delivered</span>` : ''}
                 ${st === 'missed' ? `<span class="missed-inline-pill">${escapeHtml((log && log.reason) || 'Missed')}</span>` : ''}
                 ${c.note ? `<span class="inline-note-pill">${escapeHtml(c.note)}</span>` : ''}
               </div>
               <div class="pills-row">${pills.map((p) => renderPubPillHtml(p.label, p.qty, p.cls)).join('')}</div>
               <div class="bldg-client-actions">
-                <button class="bldg-action-btn deliver pressable ${st === 'delivered' ? 'active' : ''}" data-nav-deliver="${escapeHtml(c.id)}">
-                  ${st === 'delivered' ? '✓ Delivered' : 'Mark Delivered'}
-                </button>
-                <button class="bldg-action-btn missed pressable ${st === 'missed' ? 'active' : ''}" data-nav-missed="${escapeHtml(c.id)}">
-                  Missed
-                </button>
+                ${
+                  st === 'missed'
+                    ? `<button class="bldg-action-btn pressable" data-nav-unmiss="${escapeHtml(c.id)}" type="button">Undo Missed</button>`
+                    : `<button class="bldg-action-btn missed pressable" data-nav-missed="${escapeHtml(c.id)}" type="button">Missed</button>`
+                }
               </div>
             </div>
           `;
         })
         .join('')}
+      <div class="bldg-next-preview">
+        ${nextGroup ? `Next: <strong>${escapeHtml(formatAddress(nextGroup))}</strong>` : '<strong>Last stop on route</strong>'}
+      </div>
     </div>
   `;
 }
@@ -1796,59 +1813,43 @@ async function startOrResumeSession() {
   setTab('navigate');
 }
 
-function toggleDeliveredForClient(clientId) {
-  if (!state.activeRouteId || !state.user) return;
-  const curStatus = getClientTodayStatus(clientId);
-  const prevLogs = structuredClone(state.deliveryLogs);
-
-  if (curStatus === 'delivered') {
-    state.deliveryLogs = state.deliveryLogs.filter((l) => l.client_id !== clientId);
-    persistCurrentCache();
-    if (state.activeTab === 'navigate') {
-      renderNavCarouselOnly();
-      renderNavHudOnly();
-      navCtrl.renderPins();
-    } else render(false);
-
-    mutateOrQueue({
-      type: 'deleteDeliveryLog',
-      payload: { route_id: state.activeRouteId, client_id: clientId, log_date: todayIso() },
-    });
-    return;
-  }
-
-  const newLog = {
-    id: crypto.randomUUID(),
-    route_id: state.activeRouteId,
-    client_id: clientId,
-    logged_by: state.user.id,
-    log_date: todayIso(),
-    issue_type: 'delivered',
-    reason: '',
-    note: '',
-    created_at: new Date().toISOString(),
-  };
-  // One-row-per-day status: replace any prior log for this client today
-  state.deliveryLogs = state.deliveryLogs.filter((l) => l.client_id !== clientId);
-  state.deliveryLogs.push(newLog);
+async function resetActiveSession() {
+  if (!state.routeSession) return;
+  const oldId = state.routeSession.id;
+  state.routeSession = null;
   persistCurrentCache();
+  render(false);
+  showToast('Timer reset');
+  if (oldId) {
+    await mutateOrQueue({ type: 'deleteSession', payload: { id: oldId } });
+  }
+}
 
+function unmissClientToday(clientId) {
+  if (!state.activeRouteId) return;
+  const prevLogs = structuredClone(state.deliveryLogs);
+  navigator.vibrate?.(25);
+  state.deliveryLogs = state.deliveryLogs.filter((l) => l.client_id !== clientId);
+  persistCurrentCache();
   if (state.activeTab === 'navigate') {
     renderNavCarouselOnly();
     renderNavHudOnly();
-    navCtrl.renderPins();
-    navCtrl.advanceIfBuildingCompleted(state.navActiveIdx);
+    navCtrl.renderPins(false);
   } else render(false);
 
-  showToast(t().deliveredLogged, {
-    onCommit: () => mutateOrQueue({ type: 'replaceDeliveryLog', payload: newLog }),
+  showToast(t().undone, {
+    onCommit: () =>
+      mutateOrQueue({
+        type: 'deleteDeliveryLog',
+        payload: { route_id: state.activeRouteId, client_id: clientId, log_date: todayIso() },
+      }),
     onUndo: () => {
       state.deliveryLogs = prevLogs;
       persistCurrentCache();
       if (state.activeTab === 'navigate') {
         renderNavCarouselOnly();
         renderNavHudOnly();
-        navCtrl.renderPins();
+        navCtrl.renderPins(false);
       } else render(false);
     },
   });
@@ -1929,6 +1930,7 @@ function confirmMissed() {
   };
 
   // One-row-per-day status: replace any prior log for this client today
+  navigator.vibrate?.(25);
   state.deliveryLogs = state.deliveryLogs.filter((l) => l.client_id !== client.id);
   state.deliveryLogs.push(newLog);
   persistCurrentCache();
@@ -1937,7 +1939,7 @@ function confirmMissed() {
   if (state.activeTab === 'navigate') {
     renderNavCarouselOnly();
     renderNavHudOnly();
-    navCtrl.renderPins();
+    navCtrl.renderPins(false);
   } else {
     render(false);
   }
@@ -2477,7 +2479,13 @@ document.addEventListener(
     }
 
     if (swipeState.locked) {
-      const clamped = Math.max(-140, Math.min(140, dx));
+      let clamped = Math.max(-140, Math.min(140, dx));
+      if (swipeState.kind === 'carousel') {
+        const groups = groupClientsByBuilding(getClientsForDay(getTodayIndex()));
+        const atStart = state.navActiveIdx === 0 && clamped > 0;
+        const atEnd = state.navActiveIdx >= groups.length - 1 && clamped < 0;
+        if (atStart || atEnd) clamped = Math.round(clamped * 0.32);
+      }
       swipeState.dx = clamped;
       swipeState.pendingDx = clamped;
       if (!swipeState.rafId) {
@@ -2755,13 +2763,14 @@ document.addEventListener('click', async (e) => {
   }
 
   // Navigate tab buttons
+  if (e.target.id === 'resetTimerBtn') { await resetActiveSession(); return; }
   if (e.target.id === 'navPrevBldgBtn') { navCtrl.manualSelect(state.navActiveIdx - 1); return; }
   if (e.target.id === 'navNextBldgBtn') { navCtrl.manualSelect(state.navActiveIdx + 1); return; }
   if (e.target.id === 'navRecenterBtn') { navCtrl.recenter(); return; }
-  if (e.target.id === 'navStopsDrawerBtn') { openStopsDrawer(); return; }
+  if (e.target.id === 'navStopsDrawerBtn' || e.target.id === 'navStopCounterBtn') { openStopsDrawer(); return; }
 
-  const delivBtn = e.target.closest('[data-nav-deliver]');
-  if (delivBtn) { toggleDeliveredForClient(delivBtn.dataset.navDeliver); return; }
+  const unmissBtn = e.target.closest('[data-nav-unmiss]');
+  if (unmissBtn) { unmissClientToday(unmissBtn.dataset.navUnmiss); return; }
   const missBtn = e.target.closest('[data-nav-missed]');
   if (missBtn) { openMissedModal(missBtn.dataset.navMissed); return; }
 

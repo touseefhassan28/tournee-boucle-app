@@ -1,5 +1,5 @@
-// Live MapLibre GL JS + OpenFreeMap Navigate View with Same-Building Visual Grouping,
-// Independent Per-Client Delivered/Missed Status, Live GPS + ~25m Auto-Advance, & Offline Compass
+// Live MapLibre GL JS + OpenFreeMap Navigate View with Ordered Route Polyline,
+// Smart Numbered Stop Pins, Auto-Hide Card on Map Pan/Zoom, Live GPS + ~25m Auto-Advance, & Offline Compass
 
 const MAP_STYLES = {
   dark: 'https://tiles.openfreemap.org/styles/fiord',
@@ -95,10 +95,13 @@ export function groupClientsByBuilding(clients) {
   return groups;
 }
 
+const EMPTY_FC = { type: 'FeatureCollection', features: [] };
+
 export class NavigateController {
   constructor(hooks) {
-    this.hooks = hooks; // { getGroups, getClientStatus, getSettings, onSelectIndex, onSpeak, onUpdateHud }
+    this.hooks = hooks; // { getGroups, getClientStatus, hasMagToday, getSettings, onSelectIndex, onSpeak, onUpdateHud, onMapInteracting }
     this.map = null;
+    this.containerEl = null;
     this.maplibregl = null;
     this.markerMap = new Map(); // idx -> { marker, el }
     this.markerRouteSig = '';
@@ -110,10 +113,18 @@ export class NavigateController {
     this.activeIndex = 0;
     this.lastAutoSpokenKey = null;
     this.manualOverrideUntil = 0;
+    this.isPannedAway = false;
+    this.activeTouchCount = 0;
+    this.restoreCardTimer = null;
+    this._onTouchStart = null;
+    this._onTouchEnd = null;
   }
 
   async mount(containerEl, activeIndex = 0) {
+    this.containerEl = containerEl;
     this.activeIndex = activeIndex;
+    this.isPannedAway = false;
+    this.activeTouchCount = 0;
     this.startGps();
 
     const ml = await loadMapLibre();
@@ -144,6 +155,8 @@ export class NavigateController {
         attributionControl: false,
       });
 
+      this.bindInteractionAutoHide(containerEl);
+
       this.map.on('error', () => {
         if (!navigator.onLine) {
           this.mapUnavailable = true;
@@ -151,8 +164,21 @@ export class NavigateController {
         }
       });
 
+      this.map.on('zoomend', () => {
+        this.renderPins(false);
+      });
+
+      this.map.on('moveend', () => {
+        this.updatePannedAwayState();
+        this.scheduleCardRestore();
+      });
+
+      this.map.on('dragstart', () => this.hideCardForMapInteraction());
+      this.map.on('zoomstart', () => this.hideCardForMapInteraction());
+
       this.map.on('load', () => {
-        this.renderPins();
+        this.ensureRouteLayers();
+        this.renderPins(true);
         this.focusBuilding(this.activeIndex, false);
       });
     } catch {
@@ -161,7 +187,56 @@ export class NavigateController {
     }
   }
 
+  bindInteractionAutoHide(containerEl) {
+    this.unbindInteractionAutoHide();
+    this._onTouchStart = (ev) => {
+      this.activeTouchCount = ev.touches ? ev.touches.length : 1;
+      this.hideCardForMapInteraction();
+    };
+    this._onTouchEnd = (ev) => {
+      this.activeTouchCount = ev.touches ? ev.touches.length : 0;
+      if (this.activeTouchCount === 0) this.scheduleCardRestore();
+    };
+    containerEl.addEventListener('touchstart', this._onTouchStart, { passive: true });
+    containerEl.addEventListener('touchend', this._onTouchEnd, { passive: true });
+    containerEl.addEventListener('touchcancel', this._onTouchEnd, { passive: true });
+  }
+
+  unbindInteractionAutoHide() {
+    if (this.restoreCardTimer) {
+      clearTimeout(this.restoreCardTimer);
+      this.restoreCardTimer = null;
+    }
+    if (this.containerEl && this._onTouchStart) {
+      this.containerEl.removeEventListener('touchstart', this._onTouchStart);
+      this.containerEl.removeEventListener('touchend', this._onTouchEnd);
+      this.containerEl.removeEventListener('touchcancel', this._onTouchEnd);
+    }
+    this._onTouchStart = null;
+    this._onTouchEnd = null;
+  }
+
+  hideCardForMapInteraction() {
+    if (this.restoreCardTimer) {
+      clearTimeout(this.restoreCardTimer);
+      this.restoreCardTimer = null;
+    }
+    if (this.hooks.onMapInteracting) this.hooks.onMapInteracting(true);
+  }
+
+  scheduleCardRestore() {
+    if (this.activeTouchCount > 0) return;
+    if (this.restoreCardTimer) clearTimeout(this.restoreCardTimer);
+    this.restoreCardTimer = setTimeout(() => {
+      this.restoreCardTimer = null;
+      if (this.activeTouchCount === 0 && this.hooks.onMapInteracting) {
+        this.hooks.onMapInteracting(false);
+      }
+    }, 600);
+  }
+
   unmount() {
+    this.unbindInteractionAutoHide();
     this.stopGps();
     this.clearMarkers();
     if (this.userMarker) {
@@ -172,16 +247,11 @@ export class NavigateController {
       this.map.remove();
       this.map = null;
     }
+    this.containerEl = null;
   }
 
   toggleStyle() {
-    this.styleKey = this.styleKey === 'dark' ? 'liberty' : 'dark';
-    localStorage.setItem('tb_map_style', this.styleKey);
-    if (this.map) {
-      this.map.setStyle(MAP_STYLES[this.styleKey]);
-      this.map.once('styledata', () => this.renderPins(true));
-    }
-    return this.styleKey;
+    return this.setStyleKey(this.styleKey === 'dark' ? 'liberty' : 'dark');
   }
 
   setStyleKey(nextKey) {
@@ -191,9 +261,88 @@ export class NavigateController {
     localStorage.setItem('tb_map_style', this.styleKey);
     if (this.map) {
       this.map.setStyle(MAP_STYLES[this.styleKey]);
-      this.map.once('styledata', () => this.renderPins(true));
+      this.map.once('styledata', () => {
+        this.ensureRouteLayers();
+        this.updateRoutePolylines();
+        this.renderPins(true);
+      });
     }
     return this.styleKey;
+  }
+
+  ensureRouteLayers() {
+    if (!this.map || !this.map.isStyleLoaded()) return;
+
+    if (!this.map.getSource('route-passed')) {
+      this.map.addSource('route-passed', { type: 'geojson', data: EMPTY_FC });
+      this.map.addLayer({
+        id: 'route-passed-line',
+        type: 'line',
+        source: 'route-passed',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#94A3B8', 'line-width': 4, 'line-opacity': 0.35 },
+      });
+    }
+
+    if (!this.map.getSource('route-remaining')) {
+      this.map.addSource('route-remaining', { type: 'geojson', data: EMPTY_FC });
+      this.map.addLayer({
+        id: 'route-remaining-line',
+        type: 'line',
+        source: 'route-remaining',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#3B82F6', 'line-width': 4.5, 'line-opacity': 0.85 },
+      });
+    }
+
+    if (!this.map.getSource('route-approach')) {
+      this.map.addSource('route-approach', { type: 'geojson', data: EMPTY_FC });
+      this.map.addLayer({
+        id: 'route-approach-line',
+        type: 'line',
+        source: 'route-approach',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': '#38BDF8',
+          'line-width': 3.5,
+          'line-opacity': 0.9,
+          'line-dasharray': [1.5, 2.2],
+        },
+      });
+    }
+  }
+
+  updateRoutePolylines() {
+    if (!this.map || !this.map.getSource('route-remaining')) return;
+
+    const groups = this.hooks.getGroups();
+    const passedCoords = [];
+    const remainingCoords = [];
+
+    groups.forEach((g, idx) => {
+      if (g.lat == null || g.lng == null) return;
+      const pt = [g.lng, g.lat];
+      if (idx <= this.activeIndex) passedCoords.push(pt);
+      if (idx >= this.activeIndex) remainingCoords.push(pt);
+    });
+
+    const mkLine = (coords) =>
+      coords.length >= 2
+        ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} }] }
+        : EMPTY_FC;
+
+    this.map.getSource('route-passed').setData(mkLine(passedCoords));
+    this.map.getSource('route-remaining').setData(mkLine(remainingCoords));
+
+    const active = groups[this.activeIndex];
+    const approachCoords =
+      this.currentPos && active && active.lat != null && active.lng != null
+        ? [
+            [this.currentPos.lng, this.currentPos.lat],
+            [active.lng, active.lat],
+          ]
+        : [];
+    this.map.getSource('route-approach').setData(mkLine(approachCoords));
   }
 
   clearMarkers() {
@@ -203,15 +352,25 @@ export class NavigateController {
   }
 
   applyMarkerClasses(el, g, idx) {
-    const allDone = g.clients.every((c) => this.hooks.getClientStatus(c.id) === 'delivered');
     const anyMissed = g.clients.some((c) => this.hooks.getClientStatus(c.id) === 'missed');
+    const allDone = g.clients.every((c) => this.hooks.getClientStatus(c.id) === 'delivered');
     const anyMag = g.clients.some((c) => this.hooks.hasMagToday(c));
+    const zoom = this.map ? this.map.getZoom() : 15;
+
+    const isActive = idx === this.activeIndex;
+    const isUpcoming = idx === this.activeIndex + 1 || idx === this.activeIndex + 2;
+    const showNumber = isActive || isUpcoming || zoom >= 15.5;
 
     el.className = 'map-pin-marker';
-    if (idx === this.activeIndex) el.classList.add('active');
-    else if (anyMissed) el.classList.add('missed');
-    else if (allDone) el.classList.add('done');
-    else if (anyMag) el.classList.add('mag');
+    if (isActive) el.classList.add('active');
+    else if (isUpcoming) el.classList.add('upcoming');
+    else if (!showNumber) el.classList.add('compact');
+
+    if (anyMissed) el.classList.add('missed');
+    else if (allDone || idx < this.activeIndex) el.classList.add('done');
+    else if (anyMag && !isActive) el.classList.add('mag');
+
+    el.textContent = showNumber ? String(idx + 1) : '';
   }
 
   renderPins(forceRebuild = false) {
@@ -225,6 +384,7 @@ export class NavigateController {
         const entry = this.markerMap.get(idx);
         if (entry) this.applyMarkerClasses(entry.el, g, idx);
       });
+      this.updateRoutePolylines();
       return;
     }
 
@@ -235,7 +395,6 @@ export class NavigateController {
       if (g.lat == null || g.lng == null) return;
       const el = document.createElement('div');
       this.applyMarkerClasses(el, g, idx);
-      el.textContent = String(idx + 1);
 
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -247,24 +406,8 @@ export class NavigateController {
         .addTo(this.map);
       this.markerMap.set(idx, { marker, el });
     });
-  }
 
-  advanceIfBuildingCompleted(currentIdx) {
-    const groups = this.hooks.getGroups();
-    const g = groups[currentIdx];
-    if (!g) return false;
-    const allDelivered = g.clients.every((c) => this.hooks.getClientStatus(c.id) === 'delivered');
-    if (allDelivered && currentIdx < groups.length - 1) {
-      const nextIdx = currentIdx + 1;
-      setTimeout(() => {
-        if (this.activeIndex === currentIdx) {
-          this.focusBuilding(nextIdx, true);
-          this.hooks.onSelectIndex(nextIdx);
-        }
-      }, 280);
-      return true;
-    }
-    return false;
+    this.updateRoutePolylines();
   }
 
   manualSelect(idx) {
@@ -278,7 +421,8 @@ export class NavigateController {
     if (!groups.length) return;
     this.activeIndex = Math.max(0, Math.min(groups.length - 1, idx));
     const g = groups[this.activeIndex];
-    this.renderPins();
+    this.renderPins(false);
+    this.updateRoutePolylines();
 
     if (this.map && g && g.lat != null && g.lng != null) {
       const settings = this.hooks.getSettings();
@@ -290,11 +434,27 @@ export class NavigateController {
       if (animate) this.map.easeTo({ ...opts, duration: 350 });
       else this.map.jumpTo(opts);
     }
+    this.updatePannedAwayState();
     this.hooks.onUpdateHud(this.getHudState());
+  }
+
+  updatePannedAwayState() {
+    if (!this.map || !this.currentPos) {
+      this.isPannedAway = false;
+      return;
+    }
+    const c = this.map.getCenter();
+    const dist = haversineMeters(c.lat, c.lng, this.currentPos.lat, this.currentPos.lng);
+    const next = dist > 35;
+    if (next !== this.isPannedAway) {
+      this.isPannedAway = next;
+      this.hooks.onUpdateHud(this.getHudState());
+    }
   }
 
   recenter() {
     if (this.map && this.currentPos) {
+      this.isPannedAway = false;
       const settings = this.hooks.getSettings();
       this.map.easeTo({
         center: [this.currentPos.lng, this.currentPos.lat],
@@ -302,6 +462,7 @@ export class NavigateController {
         bearing: settings.mapTurnsWithMe && this.currentPos.heading != null ? this.currentPos.heading : 0,
         duration: 350,
       });
+      this.hooks.onUpdateHud(this.getHudState());
     } else {
       this.focusBuilding(this.activeIndex, true);
     }
@@ -328,6 +489,8 @@ export class NavigateController {
           if (settings.mapTurnsWithMe && this.currentPos.heading != null) {
             this.map.easeTo({ bearing: this.currentPos.heading, duration: 300 });
           }
+          this.updateRoutePolylines();
+          this.updatePannedAwayState();
         }
 
         this.checkAutoAdvance();
@@ -359,8 +522,7 @@ export class NavigateController {
 
     groups.forEach((g, idx) => {
       if (g.lat == null || g.lng == null) return;
-      const allDone = g.clients.every((c) => this.hooks.getClientStatus(c.id) !== 'todo');
-      if (allDone) return;
+      if (idx < this.activeIndex) return;
       const d = haversineMeters(this.currentPos.lat, this.currentPos.lng, g.lat, g.lng);
       if (d < nearestDist) {
         nearestDist = d;
@@ -394,6 +556,7 @@ export class NavigateController {
 
     return {
       hasGps: Boolean(this.currentPos),
+      showRecenter: Boolean(this.currentPos && this.isPannedAway),
       mapUnavailable: this.mapUnavailable || !navigator.onLine,
       distanceMeters,
       bearing,

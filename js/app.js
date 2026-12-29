@@ -617,10 +617,55 @@ const navCtrl = new NavigateController({
     renderNavHudOnly();
   },
   onMapInteracting: (isHidden) => {
-    const el = document.getElementById('navBottomCarousel');
-    if (el) el.classList.toggle('map-interacting', Boolean(isHidden));
+    const stage = document.querySelector('.nav-stage');
+    if (stage) stage.classList.toggle('map-interacting', Boolean(isHidden));
   },
 });
+window.__navCtrl = navCtrl;
+
+let geocodeBgRunning = false;
+async function geocodeMissingBuildings() {
+  if (geocodeBgRunning || !navigator.onLine || !state.activeRouteId) return;
+  const missing = groupClientsByBuilding(getClientsForDay(getTodayIndex())).filter(
+    (g) => (g.lat == null || g.lng == null) && g.street
+  );
+  if (!missing.length) return;
+  geocodeBgRunning = true;
+  let updatedAny = false;
+  try {
+    for (let i = 0; i < missing.length; i++) {
+      if (!navigator.onLine) break;
+      const g = missing[i];
+      const geo = await geocodeAddress(g.number, g.street);
+      if (geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lng)) {
+        const ids = g.clients.map((c) => c.id);
+        state.clients.forEach((c) => {
+          if (ids.includes(c.id)) {
+            c.lat = geo.lat;
+            c.lng = geo.lng;
+          }
+        });
+        updatedAny = true;
+        sb.from('clients').update({ lat: geo.lat, lng: geo.lng }).in('id', ids).then(() => {});
+        if (state.activeTab === 'navigate' && (i % 5 === 0 || i === missing.length - 1)) {
+          navCtrl.renderPins(true);
+          renderNavHudOnly();
+        }
+      }
+      await new Promise((r) => setTimeout(r, 110));
+    }
+    if (updatedAny) {
+      persistCurrentCache();
+      if (state.activeTab === 'navigate') {
+        navCtrl.renderPins(true);
+        navCtrl.focusBuilding(state.navActiveIdx, false);
+        renderNavHudOnly();
+      }
+    }
+  } finally {
+    geocodeBgRunning = false;
+  }
+}
 
 /* ============================================================================
  * LIVE ROUTE TIMER (updates every second on Home when session active)
@@ -950,6 +995,7 @@ function render(animate = false) {
     if (mapEl) navCtrl.mount(mapEl, state.navActiveIdx);
     renderNavHudOnly();
     renderNavCarouselOnly();
+    geocodeMissingBuildings();
     return;
   }
 
@@ -1377,32 +1423,46 @@ function renderNavHudOnly() {
   }
 }
 
-function renderNavCarouselOnly() {
-  const wrap = document.getElementById('navBottomCarousel');
-  if (!wrap) return;
-  const todayIdx = getTodayIndex();
-  const groups = groupClientsByBuilding(getClientsForDay(todayIdx));
+let navCardResizeObserver = null;
+let carouselAnimating = false;
 
-  if (!groups.length) {
-    wrap.innerHTML = `<div class="bldg-card"><div class="empty-state" style="padding:16px;">${escapeHtml(t().noStops)}</div></div>`;
-    return;
+function syncNavCardHeight() {
+  const stage = document.querySelector('.nav-stage');
+  const activeCard = document.getElementById('activeBldgCard');
+  if (!stage || !activeCard) return;
+  const h = Math.ceil(activeCard.getBoundingClientRect().height);
+  if (h > 0) stage.style.setProperty('--nav-card-h', `${h}px`);
+}
+
+function observeNavCardHeight() {
+  if (navCardResizeObserver) {
+    navCardResizeObserver.disconnect();
+    navCardResizeObserver = null;
   }
+  const activeCard = document.getElementById('activeBldgCard');
+  if (!activeCard) return;
+  syncNavCardHeight();
+  if ('ResizeObserver' in window) {
+    navCardResizeObserver = new ResizeObserver(syncNavCardHeight);
+    navCardResizeObserver.observe(activeCard);
+  }
+}
 
-  state.navActiveIdx = Math.max(0, Math.min(groups.length - 1, state.navActiveIdx));
-  const g = groups[state.navActiveIdx];
+function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
+  if (!g) return `<div class="bldg-card-spacer"></div>`;
   const anyMag = g.clients.some((c) => isMagActiveOnDay(c, todayIdx, null));
   const anyMonde = g.clients.some((c) => isMondeActiveOnDay(c, todayIdx));
   const variant = anyMag && anyMonde ? 'card-monde-mag' : anyMag ? 'card-mag' : '';
   const door = cleanDoorCode(g.door_code);
 
-  wrap.innerHTML = `
-    <div class="bldg-card ${variant}" id="activeBldgCard">
+  return `
+    <div class="bldg-card ${variant}" ${isCurrent ? 'id="activeBldgCard"' : ''}>
       <div class="bldg-nav-row">
-        <button class="bldg-chev-btn pressable" id="navPrevBldgBtn" type="button" aria-label="Previous stop" ${state.navActiveIdx === 0 ? 'disabled' : ''}>‹</button>
-        <button class="bldg-stop-trigger pressable" id="navStopCounterBtn" type="button">
-          Stop ${state.navActiveIdx + 1} / ${groups.length}${g.clients.length > 1 ? ` · ${g.clients.length} clients` : ''}
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navPrevBldgBtn"' : ''} type="button" aria-label="Previous stop" ${idx === 0 ? 'disabled' : ''}>‹</button>
+        <button class="bldg-stop-trigger pressable" ${isCurrent ? 'id="navStopCounterBtn"' : ''} type="button">
+          Stop ${idx + 1} / ${totalGroups}${g.clients.length > 1 ? ` · ${g.clients.length} clients` : ''}
         </button>
-        <button class="bldg-chev-btn pressable" id="navNextBldgBtn" type="button" aria-label="Next stop" ${state.navActiveIdx >= groups.length - 1 ? 'disabled' : ''}>›</button>
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navNextBldgBtn"' : ''} type="button" aria-label="Next stop" ${idx >= totalGroups - 1 ? 'disabled' : ''}>›</button>
       </div>
       <div class="card-street-row">
         ${g.number ? `<span class="house-badge">${escapeHtml(g.number)}</span>` : ''}
@@ -1437,6 +1497,52 @@ function renderNavCarouselOnly() {
         .join('')}
     </div>
   `;
+}
+
+function animateCarouselStep(delta) {
+  if (carouselAnimating) return;
+  const groups = groupClientsByBuilding(getClientsForDay(getTodayIndex()));
+  const nextIdx = state.navActiveIdx + delta;
+  if (nextIdx < 0 || nextIdx >= groups.length) return;
+  const track = document.getElementById('navCarouselTrack');
+  if (!track) {
+    navCtrl.manualSelect(nextIdx);
+    return;
+  }
+  carouselAnimating = true;
+  track.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+  track.style.transform = delta > 0 ? 'translate3d(-66.666667%, 0, 0)' : 'translate3d(0%, 0, 0)';
+  setTimeout(() => {
+    carouselAnimating = false;
+    navCtrl.manualSelect(nextIdx);
+  }, 245);
+}
+
+function renderNavCarouselOnly() {
+  const wrap = document.getElementById('navBottomCarousel');
+  if (!wrap) return;
+  const todayIdx = getTodayIndex();
+  const groups = groupClientsByBuilding(getClientsForDay(todayIdx));
+
+  if (!groups.length) {
+    wrap.innerHTML = `<div class="bldg-card" id="activeBldgCard"><div class="empty-state" style="padding:16px;">${escapeHtml(t().noStops)}</div></div>`;
+    observeNavCardHeight();
+    return;
+  }
+
+  state.navActiveIdx = Math.max(0, Math.min(groups.length - 1, state.navActiveIdx));
+  const prevG = state.navActiveIdx > 0 ? groups[state.navActiveIdx - 1] : null;
+  const currG = groups[state.navActiveIdx];
+  const nextG = state.navActiveIdx < groups.length - 1 ? groups[state.navActiveIdx + 1] : null;
+
+  wrap.innerHTML = `
+    <div id="navCarouselTrack" class="nav-carousel-track">
+      <div class="nav-carousel-slot">${renderSingleBldgCardHtml(prevG, state.navActiveIdx - 1, groups.length, todayIdx, false)}</div>
+      <div class="nav-carousel-slot">${renderSingleBldgCardHtml(currG, state.navActiveIdx, groups.length, todayIdx, true)}</div>
+      <div class="nav-carousel-slot">${renderSingleBldgCardHtml(nextG, state.navActiveIdx + 1, groups.length, todayIdx, false)}</div>
+    </div>
+  `;
+  observeNavCardHeight();
 }
 
 /* --- 3. CLIENTS VIEW --- */
@@ -2503,6 +2609,11 @@ function resetCardSwipe(s) {
     cancelAnimationFrame(s.rafId);
     s.rafId = null;
   }
+  if (s.kind === 'carousel') {
+    s.card.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+    s.card.style.transform = 'translate3d(-33.333333%, 0, 0)';
+    return;
+  }
   s.card.style.transition = 'transform 180ms ease-out';
   s.card.style.transform = 'translate3d(0, 0, 0)';
   if (s.wrapper) s.wrapper.classList.remove('swiping-left', 'swiping-right');
@@ -2517,10 +2628,24 @@ document.addEventListener(
     }
     const touch = e.touches[0];
 
-    const bldgCard = e.target.closest('#activeBldgCard');
-    if (bldgCard) {
-      bldgCard.style.transition = 'none';
-      swipeState = { kind: 'carousel', card: bldgCard, startX: touch.clientX, startY: touch.clientY, dx: 0, dy: 0, pendingDx: 0, rafId: null, locked: false, cancelled: false };
+    const carouselTrack = e.target.closest('#navCarouselTrack');
+    if (carouselTrack && !carouselAnimating) {
+      carouselTrack.style.transition = 'none';
+      const viewportW = (carouselTrack.parentElement && carouselTrack.parentElement.clientWidth) || window.innerWidth;
+      swipeState = {
+        kind: 'carousel',
+        card: carouselTrack,
+        viewportW,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        startTime: Date.now(),
+        dx: 0,
+        dy: 0,
+        pendingDx: 0,
+        rafId: null,
+        locked: false,
+        cancelled: false,
+      };
       return;
     }
 
@@ -2602,12 +2727,16 @@ document.addEventListener(
     }
 
     if (swipeState.locked) {
-      let clamped = Math.max(-140, Math.min(140, dx));
+      let clamped;
       if (swipeState.kind === 'carousel') {
         const groups = groupClientsByBuilding(getClientsForDay(getTodayIndex()));
+        const maxDrag = swipeState.viewportW || 360;
+        clamped = Math.max(-maxDrag, Math.min(maxDrag, dx));
         const atStart = state.navActiveIdx === 0 && clamped > 0;
         const atEnd = state.navActiveIdx >= groups.length - 1 && clamped < 0;
-        if (atStart || atEnd) clamped = Math.round(clamped * 0.32);
+        if (atStart || atEnd) clamped = Math.round(clamped * 0.28);
+      } else {
+        clamped = Math.max(-140, Math.min(140, dx));
       }
       swipeState.dx = clamped;
       swipeState.pendingDx = clamped;
@@ -2616,10 +2745,14 @@ document.addEventListener(
         s.rafId = requestAnimationFrame(() => {
           s.rafId = null;
           if (s !== swipeState) return;
-          s.card.style.transform = `translate3d(${s.pendingDx}px, 0, 0)`;
-          if (s.wrapper) {
-            s.wrapper.classList.toggle('swiping-left', s.pendingDx < -15);
-            s.wrapper.classList.toggle('swiping-right', s.pendingDx > 15);
+          if (s.kind === 'carousel') {
+            s.card.style.transform = `translate3d(calc(-33.333333% + ${s.pendingDx}px), 0, 0)`;
+          } else {
+            s.card.style.transform = `translate3d(${s.pendingDx}px, 0, 0)`;
+            if (s.wrapper) {
+              s.wrapper.classList.toggle('swiping-left', s.pendingDx < -15);
+              s.wrapper.classList.toggle('swiping-right', s.pendingDx > 15);
+            }
           }
         });
       }
@@ -2642,14 +2775,31 @@ function finishSwipe() {
     return;
   }
 
+  if (s.kind === 'carousel') {
+    if (s.rafId) {
+      cancelAnimationFrame(s.rafId);
+      s.rafId = null;
+    }
+    const groups = groupClientsByBuilding(getClientsForDay(getTodayIndex()));
+    const elapsed = Math.max(1, Date.now() - (s.startTime || Date.now()));
+    const velocity = Math.abs(s.dx) / elapsed;
+    const threshold = (s.viewportW || 360) * 0.2;
+    const shouldAdvance = !s.cancelled && s.locked && (Math.abs(s.dx) > threshold || (Math.abs(s.dx) > 35 && velocity > 0.45));
+
+    if (shouldAdvance && s.dx < 0 && state.navActiveIdx < groups.length - 1) {
+      animateCarouselStep(1);
+    } else if (shouldAdvance && s.dx > 0 && state.navActiveIdx > 0) {
+      animateCarouselStep(-1);
+    } else {
+      resetCardSwipe(s);
+    }
+    return;
+  }
+
   resetCardSwipe(s);
 
   if (!s.cancelled && s.locked && Math.abs(s.dx) > Math.abs(s.dy) * 2) {
-    if (s.kind === 'carousel') {
-      const groups = groupClientsByBuilding(getClientsForDay(getTodayIndex()));
-      if (s.dx < -60 && state.navActiveIdx < groups.length - 1) navCtrl.manualSelect(state.navActiveIdx + 1);
-      else if (s.dx > 60 && state.navActiveIdx > 0) navCtrl.manualSelect(state.navActiveIdx - 1);
-    } else if (s.kind === 'client') {
+    if (s.kind === 'client') {
       if (s.dx < -90) openMissedModal(s.id);
       else if (s.dx > 90) openClientModal(s.id);
     } else if (s.kind === 'wallet') {
@@ -2895,8 +3045,8 @@ document.addEventListener('click', async (e) => {
     render(false);
     return;
   }
-  if (e.target.id === 'navPrevBldgBtn') { navCtrl.manualSelect(state.navActiveIdx - 1); return; }
-  if (e.target.id === 'navNextBldgBtn') { navCtrl.manualSelect(state.navActiveIdx + 1); return; }
+  if (e.target.id === 'navPrevBldgBtn') { animateCarouselStep(-1); return; }
+  if (e.target.id === 'navNextBldgBtn') { animateCarouselStep(1); return; }
   if (e.target.closest('#navRecenterBtn')) { navCtrl.recenter(); return; }
   if (e.target.closest('#navStopsDrawerBtn') || e.target.closest('#navStopCounterBtn')) { openStopsDrawer(); return; }
 

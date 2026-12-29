@@ -35,13 +35,22 @@ export function bearingDegrees(lat1, lng1, lat2, lng2) {
   return (toDeg(Math.atan2(y, x)) + 360) % 360;
 }
 
+export function isValidCoord(lat, lng) {
+  const a = Number(lat);
+  const b = Number(lng);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+  if (Math.abs(a) > 90 || Math.abs(b) > 180) return false;
+  if (a === 0 && b === 0) return false;
+  return true;
+}
+
 export function computeRouteDistanceKm(groups) {
   let meters = 0;
   let prev = null;
   for (const g of groups) {
-    if (g.lat != null && g.lng != null) {
-      if (prev) meters += haversineMeters(prev.lat, prev.lng, g.lat, g.lng);
-      prev = { lat: g.lat, lng: g.lng };
+    if (isValidCoord(g.lat, g.lng)) {
+      if (prev) meters += haversineMeters(prev.lat, prev.lng, Number(g.lat), Number(g.lng));
+      prev = { lat: Number(g.lat), lng: Number(g.lng) };
     }
   }
   return (meters / 1000).toFixed(1);
@@ -179,6 +188,11 @@ export class NavigateController {
       this.map.on('dragstart', () => this.hideCardForMapInteraction());
       this.map.on('zoomstart', () => this.hideCardForMapInteraction());
 
+      this.map.on('styledata', () => {
+        this.ensureRouteLayers();
+        this.updateRoutePolylines();
+      });
+
       this.map.on('load', () => {
         this.ensureRouteLayers();
         this.renderPins(true);
@@ -279,60 +293,81 @@ export class NavigateController {
   }
 
   ensureRouteLayers() {
-    if (!this.map || !this.map.isStyleLoaded()) return;
+    if (!this.map) return;
+    try {
+      if (!this.map.getStyle()) return;
 
-    if (!this.map.getSource('route-passed')) {
-      this.map.addSource('route-passed', { type: 'geojson', data: EMPTY_FC });
-      this.map.addLayer({
-        id: 'route-passed-line',
-        type: 'line',
-        source: 'route-passed',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#94A3B8', 'line-width': 4, 'line-opacity': 0.35 },
-      });
-    }
+      if (!this.map.getSource('route-passed')) {
+        this.map.addSource('route-passed', { type: 'geojson', data: EMPTY_FC });
+        this.map.addLayer({
+          id: 'route-passed-line',
+          type: 'line',
+          source: 'route-passed',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#94A3B8', 'line-width': 4, 'line-opacity': 0.45 },
+        });
+      }
 
-    if (!this.map.getSource('route-remaining')) {
-      this.map.addSource('route-remaining', { type: 'geojson', data: EMPTY_FC });
-      this.map.addLayer({
-        id: 'route-remaining-line',
-        type: 'line',
-        source: 'route-remaining',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#3B82F6', 'line-width': 4.5, 'line-opacity': 0.85 },
-      });
-    }
+      if (!this.map.getSource('route-remaining')) {
+        this.map.addSource('route-remaining', { type: 'geojson', data: EMPTY_FC });
+        this.map.addLayer({
+          id: 'route-remaining-line',
+          type: 'line',
+          source: 'route-remaining',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#3B82F6', 'line-width': 4.5, 'line-opacity': 0.9 },
+        });
+      }
 
-    if (!this.map.getSource('route-approach')) {
-      this.map.addSource('route-approach', { type: 'geojson', data: EMPTY_FC });
-      this.map.addLayer({
-        id: 'route-approach-line',
-        type: 'line',
-        source: 'route-approach',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: {
-          'line-color': '#38BDF8',
-          'line-width': 3.5,
-          'line-opacity': 0.9,
-          'line-dasharray': [1.5, 2.2],
-        },
-      });
+      if (!this.map.getSource('route-approach')) {
+        this.map.addSource('route-approach', { type: 'geojson', data: EMPTY_FC });
+        this.map.addLayer({
+          id: 'route-approach-line',
+          type: 'line',
+          source: 'route-approach',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-color': '#38BDF8',
+            'line-width': 3.5,
+            'line-opacity': 0.95,
+            'line-dasharray': [1.5, 2.2],
+          },
+        });
+      }
+    } catch {
+      // Style still initializing; will retry on styledata / load
     }
   }
 
   updateRoutePolylines() {
-    if (!this.map || !this.map.getSource('route-remaining')) return;
+    if (!this.map) return;
+    this.ensureRouteLayers();
+    if (!this.map.getSource('route-remaining')) return;
 
     const groups = this.hooks.getGroups();
     const passedCoords = [];
     const remainingCoords = [];
+    let skipped = 0;
 
     groups.forEach((g, idx) => {
-      if (g.lat == null || g.lng == null) return;
-      const pt = [g.lng, g.lat];
+      if (!isValidCoord(g.lat, g.lng)) {
+        skipped++;
+        return;
+      }
+      const lat = Number(g.lat);
+      const lng = Number(g.lng);
+      if (lat < 20 && lng > 40) {
+        console.warn(`Navigate: possibly inverted coords on stop ${idx + 1} (${g.street}): [${lng}, ${lat}]`);
+      }
+      const pt = [lng, lat];
       if (idx <= this.activeIndex) passedCoords.push(pt);
       if (idx >= this.activeIndex) remainingCoords.push(pt);
     });
+
+    if (skipped > 0 && skipped === groups.length && !this._warnedNoCoords) {
+      this._warnedNoCoords = true;
+      console.warn(`Navigate: ${skipped}/${groups.length} stops have no lat/lng coordinates yet.`);
+    }
 
     const mkLine = (coords) =>
       coords.length >= 2
@@ -344,10 +379,10 @@ export class NavigateController {
 
     const active = groups[this.activeIndex];
     const approachCoords =
-      this.currentPos && active && active.lat != null && active.lng != null
+      this.currentPos && active && isValidCoord(active.lat, active.lng)
         ? [
             [this.currentPos.lng, this.currentPos.lat],
-            [active.lng, active.lat],
+            [Number(active.lng), Number(active.lat)],
           ]
         : [];
     this.map.getSource('route-approach').setData(mkLine(approachCoords));
@@ -400,7 +435,7 @@ export class NavigateController {
     this.markerRouteSig = sig;
 
     groups.forEach((g, idx) => {
-      if (g.lat == null || g.lng == null) return;
+      if (!isValidCoord(g.lat, g.lng)) return;
       const el = document.createElement('div');
       this.applyMarkerClasses(el, g, idx);
 
@@ -410,7 +445,7 @@ export class NavigateController {
       });
 
       const marker = new this.maplibregl.Marker({ element: el })
-        .setLngLat([g.lng, g.lat])
+        .setLngLat([Number(g.lng), Number(g.lat)])
         .addTo(this.map);
       this.markerMap.set(idx, { marker, el });
     });

@@ -118,6 +118,9 @@ export class NavigateController {
     this.restoreCardTimer = null;
     this._onTouchStart = null;
     this._onTouchEnd = null;
+    this.turnCue = null;
+    this.lastRouteFetch = { key: null, ts: 0, lat: null, lng: null };
+    this.routeAbort = null;
   }
 
   async mount(containerEl, activeIndex = 0) {
@@ -237,6 +240,11 @@ export class NavigateController {
 
   unmount() {
     this.unbindInteractionAutoHide();
+    if (this.routeAbort) {
+      try { this.routeAbort.abort(); } catch {}
+      this.routeAbort = null;
+    }
+    this.turnCue = null;
     this.stopGps();
     this.clearMarkers();
     if (this.userMarker) {
@@ -435,6 +443,7 @@ export class NavigateController {
       else this.map.jumpTo(opts);
     }
     this.updatePannedAwayState();
+    this.maybeFetchTurnByTurn();
     this.hooks.onUpdateHud(this.getHudState());
   }
 
@@ -494,6 +503,7 @@ export class NavigateController {
         }
 
         this.checkAutoAdvance();
+        this.maybeFetchTurnByTurn();
         this.hooks.onUpdateHud(this.getHudState());
       },
       () => {
@@ -543,6 +553,94 @@ export class NavigateController {
     }
   }
 
+  async maybeFetchTurnByTurn() {
+    const groups = this.hooks.getGroups();
+    const active = groups[this.activeIndex] || null;
+    if (!this.currentPos || !navigator.onLine || !active || active.lat == null || active.lng == null) {
+      if (this.turnCue) {
+        this.turnCue = null;
+        this.hooks.onUpdateHud(this.getHudState());
+      }
+      return;
+    }
+
+    const now = Date.now();
+    const sameStop = this.lastRouteFetch.key === active.key;
+    const moved =
+      this.lastRouteFetch.lat != null
+        ? haversineMeters(this.currentPos.lat, this.currentPos.lng, this.lastRouteFetch.lat, this.lastRouteFetch.lng)
+        : Infinity;
+    if (sameStop && now - this.lastRouteFetch.ts < 12000 && moved < 20) return;
+
+    this.lastRouteFetch = { key: active.key, ts: now, lat: this.currentPos.lat, lng: this.currentPos.lng };
+    if (this.routeAbort) {
+      try { this.routeAbort.abort(); } catch {}
+    }
+    const ctrl = new AbortController();
+    this.routeAbort = ctrl;
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+
+    try {
+      const url = `https://router.project-osrm.org/route/v1/foot/${this.currentPos.lng},${this.currentPos.lat};${active.lng},${active.lat}?steps=true&overview=false`;
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) return;
+      const data = await res.json();
+      const route = data && data.routes && data.routes[0];
+      const leg = route && route.legs && route.legs[0];
+      const steps = leg && Array.isArray(leg.steps) ? leg.steps : [];
+      if (!steps.length) return;
+
+      const step = steps.length > 1 && steps[0].maneuver && steps[0].maneuver.type === 'depart' && (steps[0].distance || 0) < 10
+        ? steps[1]
+        : steps[0];
+      const m = step.maneuver || {};
+      const type = String(m.type || '');
+      const mod = String(m.modifier || 'straight').toLowerCase();
+
+      let instruction = 'Continue straight';
+      let arrow = 'straight';
+      if (type === 'arrive') {
+        instruction = 'Arrive at stop';
+        arrow = 'arrive';
+      } else if (mod.includes('sharp left')) {
+        instruction = 'Sharp left';
+        arrow = 'left';
+      } else if (mod.includes('slight left')) {
+        instruction = 'Keep left';
+        arrow = 'slight-left';
+      } else if (mod.includes('left')) {
+        instruction = 'Turn left';
+        arrow = 'left';
+      } else if (mod.includes('sharp right')) {
+        instruction = 'Sharp right';
+        arrow = 'right';
+      } else if (mod.includes('slight right')) {
+        instruction = 'Keep right';
+        arrow = 'slight-right';
+      } else if (mod.includes('right')) {
+        instruction = 'Turn right';
+        arrow = 'right';
+      } else if (mod.includes('uturn')) {
+        instruction = 'Make U-turn';
+        arrow = 'uturn';
+      }
+      if (step.name && type !== 'arrive') {
+        instruction += ` · ${step.name}`;
+      }
+
+      this.turnCue = {
+        arrow,
+        instruction,
+        distanceMeters: Math.round(step.distance || route.distance || 0),
+        etaMinutes: Math.max(1, Math.round((route.duration || 60) / 60)),
+      };
+      this.hooks.onUpdateHud(this.getHudState());
+    } catch {
+      clearTimeout(timer);
+    }
+  }
+
   getHudState() {
     const groups = this.hooks.getGroups();
     const active = groups[this.activeIndex] || null;
@@ -556,7 +654,9 @@ export class NavigateController {
 
     return {
       hasGps: Boolean(this.currentPos),
+      isPannedAway: Boolean(this.isPannedAway),
       showRecenter: Boolean(this.currentPos && this.isPannedAway),
+      turn: this.turnCue,
       mapUnavailable: this.mapUnavailable || !navigator.onLine,
       distanceMeters,
       bearing,

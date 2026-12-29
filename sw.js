@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tournee-phase2-v6';
+const CACHE_NAME = 'tournee-phase2-v7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -38,11 +38,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never intercept Supabase API / Auth or Geocoding or live vector tiles
+  // Never intercept Supabase API / Auth, Geocoding, OSRM routing, or live vector tiles
   if (
     url.hostname.includes('supabase.co') ||
     url.hostname.includes('data.geopf.fr') ||
-    url.hostname.includes('openfreemap.org')
+    url.hostname.includes('openfreemap.org') ||
+    url.hostname.includes('project-osrm.org')
   ) {
     return;
   }

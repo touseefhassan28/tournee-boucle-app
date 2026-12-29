@@ -1249,21 +1249,49 @@ function renderHomeView(animate) {
 }
 
 /* --- 2. NAVIGATE VIEW --- */
+function getTurnArrowSvg(arrow) {
+  if (arrow === 'left') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 20v-7a4 4 0 0 0-4-4H5"/><polyline points="10 4 5 9 10 14"/></svg>`;
+  }
+  if (arrow === 'slight-left') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 20v-5L7 7"/><polyline points="13 7 7 7 7 13"/></svg>`;
+  }
+  if (arrow === 'right') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-7a4 4 0 0 1 4-4h10"/><polyline points="14 4 19 9 14 14"/></svg>`;
+  }
+  if (arrow === 'slight-right') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20v-5l8-8"/><polyline points="11 7 17 7 17 13"/></svg>`;
+  }
+  if (arrow === 'uturn') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20V9a5 5 0 0 0-10 0v7"/><polyline points="3 12 7 16 11 12"/></svg>`;
+  }
+  if (arrow === 'arrive') {
+    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+  }
+  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4"/><polyline points="6 10 12 4 18 10"/></svg>`;
+}
+
+function formatCueDistance(meters) {
+  if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+  return `${meters} m`;
+}
+
 function renderNavigateShell() {
   return `
     <div class="nav-stage">
       <div id="navMap" class="nav-map" data-map-canvas="1"></div>
       <div class="nav-top-overlay">
         <div id="navProgressBar" class="nav-progress-bar"></div>
-        <div class="nav-top-pills">
-          <span id="navGpsPill" class="map-pill gps-wait">Waiting for GPS…</span>
-          <div style="display:flex;gap:6px;">
-            <button id="navStopsDrawerBtn" class="map-pill pressable" type="button">Stops</button>
-            <button id="navRecenterBtn" class="map-pill pressable" type="button" style="display:none;">Re-centre</button>
-          </div>
-        </div>
+        <div id="navTurnBanner" style="display:none;"></div>
       </div>
       <div id="navOfflineCompass" class="offline-compass" style="display:none;"></div>
+      <button id="navRecenterBtn" class="map-locate-btn locate-idle pressable" type="button" aria-label="Locate / Re-centre">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M12 2v3.2M12 18.8V22M2 12h3.2M18.8 12H22"/>
+          <circle cx="12" cy="12" r="7.5" stroke-opacity="0.45"/>
+        </svg>
+      </button>
       <div id="navBottomCarousel" class="nav-bottom-carousel"></div>
     </div>
   `;
@@ -1271,7 +1299,7 @@ function renderNavigateShell() {
 
 function renderNavHudOnly() {
   const bar = document.getElementById('navProgressBar');
-  const gpsPill = document.getElementById('navGpsPill');
+  const turnBanner = document.getElementById('navTurnBanner');
   const recenterBtn = document.getElementById('navRecenterBtn');
   const compass = document.getElementById('navOfflineCompass');
   if (!bar) return;
@@ -1285,20 +1313,48 @@ function renderNavHudOnly() {
 
   bar.innerHTML = `
     <span>${passedStops} of ${todayClients.length} stops · ${km} km</span>
-    <span style="color:var(--text-muted);">${groups.length ? `${state.navActiveIdx + 1}/${groups.length} bldgs` : '0 bldgs'}</span>
+    <span class="nav-progress-right">
+      <span style="color:var(--text-muted);">${groups.length ? `${state.navActiveIdx + 1}/${groups.length} bldgs` : '0 bldgs'}</span>
+      <button id="navStopsDrawerBtn" class="nav-stops-icon-btn pressable" type="button" aria-label="Stops list" title="Stops">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      </button>
+    </span>
   `;
 
   if (recenterBtn) {
-    recenterBtn.style.display = state.navHud.showRecenter ? 'inline-flex' : 'none';
+    if (state.navHud.hasGps) {
+      recenterBtn.className = `map-locate-btn pressable ${state.navHud.isPannedAway ? 'locate-panned' : 'locate-locked'}`;
+    } else {
+      recenterBtn.className = 'map-locate-btn locate-idle pressable';
+    }
   }
 
-  if (gpsPill) {
-    if (state.navHud.hasGps) {
-      gpsPill.className = 'map-pill gps-ok';
-      gpsPill.textContent = state.navHud.distanceMeters != null ? `GPS · ${state.navHud.distanceMeters} m` : 'GPS active';
+  if (turnBanner) {
+    const turn = state.navHud.turn;
+    if (turn && state.navHud.hasGps && !state.navHud.mapUnavailable) {
+      turnBanner.style.display = 'flex';
+      turnBanner.className = 'nav-turn-banner';
+      turnBanner.innerHTML = `
+        <span class="turn-arrow">${getTurnArrowSvg(turn.arrow)}</span>
+        <span class="turn-main">
+          <span class="turn-dist">${escapeHtml(formatCueDistance(turn.distanceMeters))}</span>
+          <span class="turn-instr">${escapeHtml(turn.instruction)}</span>
+        </span>
+        <span class="turn-eta">
+          <span class="turn-eta-min">${turn.etaMinutes} min</span>
+          <span class="turn-eta-stop">stop ${state.navActiveIdx + 1}</span>
+        </span>
+      `;
+    } else if (state.navHud.hasGps && state.navHud.distanceMeters != null && !state.navHud.mapUnavailable) {
+      turnBanner.style.display = 'inline-flex';
+      turnBanner.className = 'nav-turn-minimal';
+      turnBanner.innerHTML = `
+        <span class="turn-mini-arrow" style="transform:rotate(${state.navHud.bearing}deg);">↑</span>
+        <span>${escapeHtml(formatCueDistance(state.navHud.distanceMeters))} · stop ${state.navActiveIdx + 1}</span>
+      `;
     } else {
-      gpsPill.className = 'map-pill gps-wait';
-      gpsPill.textContent = 'Waiting for GPS…';
+      turnBanner.style.display = 'none';
+      turnBanner.innerHTML = '';
     }
   }
 
@@ -1334,7 +1390,6 @@ function renderNavCarouselOnly() {
 
   state.navActiveIdx = Math.max(0, Math.min(groups.length - 1, state.navActiveIdx));
   const g = groups[state.navActiveIdx];
-  const nextGroup = state.navActiveIdx + 1 < groups.length ? groups[state.navActiveIdx + 1] : null;
   const anyMag = g.clients.some((c) => isMagActiveOnDay(c, todayIdx, null));
   const anyMonde = g.clients.some((c) => isMondeActiveOnDay(c, todayIdx));
   const variant = anyMag && anyMonde ? 'card-monde-mag' : anyMag ? 'card-mag' : '';
@@ -1343,12 +1398,11 @@ function renderNavCarouselOnly() {
   wrap.innerHTML = `
     <div class="bldg-card ${variant}" id="activeBldgCard">
       <div class="bldg-nav-row">
-        <span class="bldg-nav-controls">
-          <button class="bldg-chev-btn pressable" id="navPrevBldgBtn" type="button" aria-label="Previous stop" ${state.navActiveIdx === 0 ? 'disabled' : ''}>‹</button>
-          <button class="bldg-stop-trigger pressable" id="navStopCounterBtn" type="button">Stop ${state.navActiveIdx + 1} / ${groups.length}</button>
-          <button class="bldg-chev-btn pressable" id="navNextBldgBtn" type="button" aria-label="Next stop" ${state.navActiveIdx >= groups.length - 1 ? 'disabled' : ''}>›</button>
-        </span>
-        <span>${g.clients.length > 1 ? `${g.clients.length} clients` : 'Swipe card ‹ ›'}</span>
+        <button class="bldg-chev-btn pressable" id="navPrevBldgBtn" type="button" aria-label="Previous stop" ${state.navActiveIdx === 0 ? 'disabled' : ''}>‹</button>
+        <button class="bldg-stop-trigger pressable" id="navStopCounterBtn" type="button">
+          Stop ${state.navActiveIdx + 1} / ${groups.length}${g.clients.length > 1 ? ` · ${g.clients.length} clients` : ''}
+        </button>
+        <button class="bldg-chev-btn pressable" id="navNextBldgBtn" type="button" aria-label="Next stop" ${state.navActiveIdx >= groups.length - 1 ? 'disabled' : ''}>›</button>
       </div>
       <div class="card-street-row">
         ${g.number ? `<span class="house-badge">${escapeHtml(g.number)}</span>` : ''}
@@ -1366,24 +1420,21 @@ function renderNavCarouselOnly() {
                 <span class="client-identity">
                   <span class="client-name">${escapeHtml(c.name || '—')}</span>
                 </span>
-                ${st === 'missed' ? `<span class="missed-inline-pill">${escapeHtml((log && log.reason) || 'Missed')}</span>` : ''}
+                ${st === 'missed' ? `<span class="missed-inline-pill">${escapeHtml((log && log.reason) || 'Not Delivered')}</span>` : ''}
                 ${c.note ? `<span class="inline-note-pill">${escapeHtml(c.note)}</span>` : ''}
               </div>
               <div class="pills-row">${pills.map((p) => renderPubPillHtml(p.label, p.qty, p.cls)).join('')}</div>
               <div class="bldg-client-actions">
                 ${
                   st === 'missed'
-                    ? `<button class="bldg-action-btn pressable" data-nav-unmiss="${escapeHtml(c.id)}" type="button">Undo Missed</button>`
-                    : `<button class="bldg-action-btn missed pressable" data-nav-missed="${escapeHtml(c.id)}" type="button">Missed</button>`
+                    ? `<button class="bldg-action-btn pressable" data-nav-unmiss="${escapeHtml(c.id)}" type="button">Undo Not Delivered</button>`
+                    : `<button class="bldg-action-btn missed pressable" data-nav-missed="${escapeHtml(c.id)}" type="button">Not Delivered</button>`
                 }
               </div>
             </div>
           `;
         })
         .join('')}
-      <div class="bldg-next-preview">
-        ${nextGroup ? `Next: <strong>${escapeHtml(formatAddress(nextGroup))}</strong>` : '<strong>Last stop on route</strong>'}
-      </div>
     </div>
   `;
 }
@@ -2846,8 +2897,8 @@ document.addEventListener('click', async (e) => {
   }
   if (e.target.id === 'navPrevBldgBtn') { navCtrl.manualSelect(state.navActiveIdx - 1); return; }
   if (e.target.id === 'navNextBldgBtn') { navCtrl.manualSelect(state.navActiveIdx + 1); return; }
-  if (e.target.id === 'navRecenterBtn') { navCtrl.recenter(); return; }
-  if (e.target.id === 'navStopsDrawerBtn' || e.target.id === 'navStopCounterBtn') { openStopsDrawer(); return; }
+  if (e.target.closest('#navRecenterBtn')) { navCtrl.recenter(); return; }
+  if (e.target.closest('#navStopsDrawerBtn') || e.target.closest('#navStopCounterBtn')) { openStopsDrawer(); return; }
 
   const unmissBtn = e.target.closest('[data-nav-unmiss]');
   if (unmissBtn) { unmissClientToday(unmissBtn.dataset.navUnmiss); return; }

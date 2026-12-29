@@ -389,19 +389,19 @@
       font-weight: 600;
     }
 
-    /* Vivid 10-Publication Color System */
-    .pub-er       { --pub-c: #2563EB; --pub-qty-text: #FFFFFF; }
-    .pub-ici      { --pub-c: #3B82F6; --pub-qty-text: #FFFFFF; }
-    .pub-monde    { --pub-c: #14B8A6; --pub-qty-text: #062825; }
-    .pub-pm       { --pub-c: #FF2D55; --pub-qty-text: #FFFFFF; }
-    .pub-elle     { --pub-c: #EC4899; --pub-qty-text: #FFFFFF; }
-    .pub-tv7      { --pub-c: #06B6D4; --pub-qty-text: #06262E; }
-    .pub-tele     { --pub-c: #F97316; --pub-qty-text: #1F0F03; }
-    .pub-maxi     { --pub-c: #22C55E; --pub-qty-text: #052E16; }
-    .pub-point    { --pub-c: #FACC15; --pub-qty-text: #18191A; }
-    .pub-marianne { --pub-c: #8B5CF6; --pub-qty-text: #FFFFFF; }
-    .pub-art      { --pub-c: #D97706; --pub-qty-text: #FFFFFF; }
-    .pub-other    { --pub-c: #64748B; --pub-qty-text: #FFFFFF; }
+    /* Vivid 11-Publication Color System */
+    .pub-er       { --pub-c: #22D3EE; }
+    .pub-ici      { --pub-c: #FB923C; }
+    .pub-monde    { --pub-c: #EC4899; }
+    .pub-pm       { --pub-c: #FF2D55; }
+    .pub-elle     { --pub-c: #E879F9; }
+    .pub-tv7      { --pub-c: #3B82F6; }
+    .pub-tele     { --pub-c: #FACC15; }
+    .pub-maxi     { --pub-c: #22C55E; }
+    .pub-point    { --pub-c: #A855F7; }
+    .pub-marianne { --pub-c: #F43F5E; }
+    .pub-art      { --pub-c: #14B8A6; }
+    .pub-other    { --pub-c: #64748B; }
 
     /* Publication Capsules (Bigger ~15-20%) */
     .pills-row {
@@ -412,7 +412,6 @@
 
     .pub-pill {
       --pub-c: #64748B;
-      --pub-qty-text: #FFFFFF;
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -426,6 +425,14 @@
       line-height: 1.2;
     }
 
+    .pub-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--pub-c);
+      flex-shrink: 0;
+    }
+
     .pub-qty {
       min-width: 24px;
       height: 24px;
@@ -436,13 +443,14 @@
       justify-content: center;
       font-size: 13px;
       font-weight: 800;
-      background: var(--pub-c);
-      color: var(--pub-qty-text);
+      background: color-mix(in srgb, var(--pub-c) 28%, #18191A);
+      border: 1px solid color-mix(in srgb, var(--pub-c) 75%, transparent);
+      color: #FFFFFF;
     }
 
     .pub-qty.multi {
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
-      filter: brightness(1.08);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--pub-c) 65%, transparent);
+      filter: brightness(1.12);
     }
 
     /* Route Controls */
@@ -595,6 +603,8 @@
       display: flex;
       flex-direction: column;
       gap: 9px;
+      touch-action: pan-y;
+      will-change: transform;
       transition: transform 180ms ease-out, opacity 180ms ease-out;
       user-select: none;
       -webkit-user-select: none;
@@ -917,6 +927,7 @@
       border-left: 4px solid var(--mag-border);
       border-radius: 15px;
       padding: 14px 15px;
+      touch-action: pan-y;
       transition: transform 180ms ease-out;
       will-change: transform;
     }
@@ -1112,6 +1123,17 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+    .profile-photo-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 7px;
+    }
+    .small-btn.danger-outline {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #FECACA;
     }
 
     /* Bottom Sheet Modals */
@@ -1571,6 +1593,9 @@
           profileTitle: 'Courier Profile',
           profileSub: 'Stored locally on your phone (works offline)',
           profilePhotoHint: 'Tap photo to pick from gallery',
+          changePhoto: 'Change Photo',
+          deletePhoto: 'Delete Photo',
+          photoDeleted: 'Profile photo removed',
           courierName: 'Your Name',
           routeName: 'Route Name',
           saveProfile: 'Save Profile',
@@ -1669,6 +1694,9 @@
           profileTitle: 'Profil Porteur',
           profileSub: 'Stocké localement sur votre téléphone (hors ligne)',
           profilePhotoHint: 'Touchez la photo pour choisir dans la galerie',
+          changePhoto: 'Changer la photo',
+          deletePhoto: 'Supprimer',
+          photoDeleted: 'Photo de profil supprimée',
           courierName: 'Votre nom',
           routeName: 'Nom de la tournée',
           saveProfile: 'Enregistrer le profil',
@@ -2260,7 +2288,7 @@
 
       function renderPubPillHtml(label, qty, cls) {
         const multi = Number(qty) >= 2 ? 'multi' : '';
-        return `<span class="pub-pill ${cls}"><span>${escapeHtml(label)}</span><span class="pub-qty ${multi}">${qty}</span></span>`;
+        return `<span class="pub-pill ${cls}"><span class="pub-dot"></span><span>${escapeHtml(label)}</span><span class="pub-qty ${multi}">${qty}</span></span>`;
       }
 
       function hasMagazines(client) {
@@ -2980,9 +3008,17 @@
                   ${avatarInner}
                 </label>
                 <input id="profilePhotoInput" type="file" accept="image/*" style="display:none;" />
-                <div style="font-size:13px;color:var(--text-muted);line-height:1.4;">
+                <div style="font-size:13px;color:var(--text-muted);line-height:1.4;min-width:0;">
                   <strong style="color:var(--text);font-size:15px;">${escapeHtml(state.profile.name || 'Courier')}</strong><br/>
                   ${escapeHtml(t().profilePhotoHint)}
+                  <div class="profile-photo-actions">
+                    <label class="small-btn pressable" for="profilePhotoInput">${escapeHtml(t().changePhoto)}</label>
+                    ${
+                      state.profile.photo
+                        ? `<button id="deleteProfilePhotoBtn" type="button" class="small-btn danger-outline pressable">${escapeHtml(t().deletePhoto)}</button>`
+                        : ''
+                    }
+                  </div>
                 </div>
               </div>
               <label class="field-label" for="profileNameInput">${escapeHtml(t().courierName)}</label>
@@ -3086,17 +3122,44 @@
       }
 
       /* ======================================================================
-       * SWIPE LEFT / RIGHT FOR CLIENT CARDS & MAGAZINE WALLET CARDS
+       * SMOOTH 60FPS SWIPE: CLIENT CARDS, MAGAZINE CARDS & HORIZONTAL TAB SWIPE
+       * Gesture ownership:
+       *  1. Touch inside .client-card  -> card owns swipe (Left=Missed, Right=Edit)
+       *  2. Touch inside .wallet-card  -> wallet card owns swipe (Left=Postpone, Right=Today)
+       *  3. Touch inside map canvas, drag handle, inputs, day-pills, modals -> ignored
+       *  4. Touch anywhere else -> horizontal swipe switches tabs
        * ==================================================================== */
+      const TAB_ORDER = ['home', 'route', 'mags', 'messages', 'settings'];
       let swipeState = null;
+
+      function resetCardSwipe(s) {
+        if (!s || !s.card) return;
+        if (s.rafId) {
+          cancelAnimationFrame(s.rafId);
+          s.rafId = null;
+        }
+        s.card.style.transition = 'transform 180ms ease-out';
+        s.card.style.transform = 'translate3d(0, 0, 0)';
+        if (s.wrapper) s.wrapper.classList.remove('swiping-left', 'swiping-right');
+      }
 
       document.addEventListener(
         'touchstart',
         (e) => {
-          if (e.target.closest('.drag-handle') || e.target.closest('button') || e.target.closest('a')) return;
+          if (e.touches.length !== 1) return;
+          if (
+            e.target.closest(
+              '.drag-handle, button, a, input, textarea, select, label, .modal-backdrop, .leaflet-container, [data-map-canvas], canvas'
+            )
+          ) {
+            return;
+          }
+
+          const touch = e.touches[0];
+
           const clientCard = e.target.closest('.client-card');
           if (clientCard) {
-            const touch = e.touches[0];
+            clientCard.style.transition = 'none';
             swipeState = {
               kind: 'client',
               card: clientCard,
@@ -3106,14 +3169,17 @@
               startY: touch.clientY,
               dx: 0,
               dy: 0,
+              pendingDx: 0,
+              rafId: null,
               locked: false,
               cancelled: false,
             };
             return;
           }
+
           const walletCard = e.target.closest('.wallet-card');
           if (walletCard) {
-            const touch = e.touches[0];
+            walletCard.style.transition = 'none';
             swipeState = {
               kind: 'wallet',
               card: walletCard,
@@ -3124,10 +3190,26 @@
               startY: touch.clientY,
               dx: 0,
               dy: 0,
+              pendingDx: 0,
+              rafId: null,
               locked: false,
               cancelled: false,
             };
+            return;
           }
+
+          // Ignore horizontal scrollable strips like the Mon-Sun day selector
+          if (e.target.closest('.controls-row')) return;
+
+          swipeState = {
+            kind: 'tab',
+            startX: touch.clientX,
+            startY: touch.clientY,
+            dx: 0,
+            dy: 0,
+            locked: false,
+            cancelled: false,
+          };
         },
         { passive: true }
       );
@@ -3135,52 +3217,99 @@
       document.addEventListener(
         'touchmove',
         (e) => {
-          if (!swipeState || swipeState.cancelled) return;
+          if (!swipeState || swipeState.cancelled || e.touches.length !== 1) return;
           const touch = e.touches[0];
           const dx = touch.clientX - swipeState.startX;
           const dy = touch.clientY - swipeState.startY;
           swipeState.dy = dy;
 
+          if (swipeState.kind === 'tab') {
+            if (!swipeState.locked) {
+              if (Math.abs(dy) > 12 && Math.abs(dx) <= Math.abs(dy) * 1.8) {
+                swipeState.cancelled = true;
+                return;
+              }
+              if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+                swipeState.locked = true;
+              }
+            }
+            if (swipeState.locked) {
+              swipeState.dx = dx;
+            }
+            return;
+          }
+
+          // Card / Wallet swipe with diagonal scroll guard
           if (!swipeState.locked) {
             if (Math.abs(dy) > 10 && Math.abs(dx) <= Math.abs(dy) * 2) {
               swipeState.cancelled = true;
               return;
             }
-            if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 2) {
+            if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 2) {
               swipeState.locked = true;
             }
           }
 
           if (swipeState.locked) {
-            swipeState.dx = Math.max(-140, Math.min(140, dx));
-            swipeState.card.style.transition = 'none';
-            swipeState.card.style.transform = `translateX(${swipeState.dx}px)`;
-            if (swipeState.wrapper) {
-              swipeState.wrapper.classList.toggle('swiping-left', swipeState.dx < -15);
-              swipeState.wrapper.classList.toggle('swiping-right', swipeState.dx > 15);
+            const clamped = Math.max(-140, Math.min(140, dx));
+            swipeState.dx = clamped;
+            swipeState.pendingDx = clamped;
+
+            if (!swipeState.rafId) {
+              const s = swipeState;
+              s.rafId = requestAnimationFrame(() => {
+                s.rafId = null;
+                if (s !== swipeState) return;
+                s.card.style.transform = `translate3d(${s.pendingDx}px, 0, 0)`;
+                if (s.wrapper) {
+                  s.wrapper.classList.toggle('swiping-left', s.pendingDx < -15);
+                  s.wrapper.classList.toggle('swiping-right', s.pendingDx > 15);
+                }
+              });
             }
           }
         },
         { passive: true }
       );
 
-      document.addEventListener('touchend', () => {
+      function finishSwipe() {
         if (!swipeState) return;
-        const { kind, card, wrapper, id, batch, week, dx, dy, locked, cancelled } = swipeState;
-        card.style.transition = '';
-        card.style.transform = '';
-        if (wrapper) wrapper.classList.remove('swiping-left', 'swiping-right');
+        const s = swipeState;
         swipeState = null;
 
-        if (!cancelled && locked && Math.abs(dx) > Math.abs(dy) * 2) {
-          if (kind === 'client') {
-            if (dx < -90) openMissedModal(id);
-            else if (dx > 90) openClientModal(id);
-          } else if (kind === 'wallet') {
-            if (dx < -90) postponeMagBatch(batch, week);
-            else if (dx > 90) assignMagBatchToday(batch, week);
+        if (s.kind === 'tab') {
+          if (!s.cancelled && s.locked && Math.abs(s.dx) > 70 && Math.abs(s.dx) > Math.abs(s.dy) * 1.8) {
+            const curIdx = TAB_ORDER.indexOf(state.activeTab);
+            if (curIdx !== -1) {
+              if (s.dx < -70 && curIdx < TAB_ORDER.length - 1) {
+                setTab(TAB_ORDER[curIdx + 1], { batchFilter: null });
+              } else if (s.dx > 70 && curIdx > 0) {
+                setTab(TAB_ORDER[curIdx - 1], { batchFilter: null });
+              }
+            }
+          }
+          return;
+        }
+
+        resetCardSwipe(s);
+
+        if (!s.cancelled && s.locked && Math.abs(s.dx) > Math.abs(s.dy) * 2) {
+          if (s.kind === 'client') {
+            if (s.dx < -90) openMissedModal(s.id);
+            else if (s.dx > 90) openClientModal(s.id);
+          } else if (s.kind === 'wallet') {
+            if (s.dx < -90) postponeMagBatch(s.batch, s.week);
+            else if (s.dx > 90) assignMagBatchToday(s.batch, s.week);
           }
         }
+      }
+
+      document.addEventListener('touchend', finishSwipe);
+      document.addEventListener('touchcancel', () => {
+        if (!swipeState) return;
+        const s = swipeState;
+        swipeState = null;
+        resetCardSwipe(s);
       });
 
       /* ======================================================================
@@ -3619,6 +3748,14 @@
           return;
         }
 
+        if (e.target.id === 'deleteProfilePhotoBtn') {
+          state.profile.photo = '';
+          saveProfile();
+          render(false);
+          showToast(t().photoDeleted);
+          return;
+        }
+
         if (e.target.id === 'saveProfileBtn') {
           const nInp = document.getElementById('profileNameInput');
           const rInp = document.getElementById('profileRouteInput');
@@ -3683,8 +3820,25 @@
       } catch {}
 
       if ('serviceWorker' in navigator) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swReloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || swReloading) return;
+          swReloading = true;
+          window.location.reload();
+        });
+
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
+          navigator.serviceWorker
+            .register('./sw.js')
+            .then((reg) => {
+              document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                  reg.update().catch(() => {});
+                }
+              });
+            })
+            .catch(() => {});
         });
       }
 

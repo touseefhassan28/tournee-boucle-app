@@ -548,15 +548,19 @@ body.nav-mode main {
 
 .controls-row {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 .controls-row::-webkit-scrollbar { display: none; }
 
 .day-pill, .filter-pill {
   flex: 0 0 auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 7px 12px;
   border-radius: 99px;
   border: 1px solid var(--border);
@@ -573,6 +577,16 @@ body.nav-mode main {
   background: var(--blue);
   color: #FFFFFF;
   border-color: var(--blue);
+}
+.filter-pill[data-pub-filter]:not([data-pub-filter="all"]).active {
+  background: color-mix(in srgb, var(--pub-c, #2563EB) 26%, #18191A);
+  border-color: var(--pub-c, #2563EB);
+  color: #FFFFFF;
+}
+.filter-pill-count {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.78;
 }
 
 .search-wrap { position: relative; }

@@ -775,10 +775,17 @@ function computeBagRows(clients, dayIdx = getTodayIndex()) {
   });
 
   return PUB_CATALOG.filter((p) => p.key !== 'ici' || totals.ici > 0).map((item) => ({
+    key: item.key,
     label: item.label,
     cls: item.cls,
+    color: item.color,
     qty: totals[item.key] || 0,
   }));
+}
+
+function getDayPublicationFilters(dayIdx) {
+  const dayClients = getClientsForDay(dayIdx);
+  return computeBagRows(dayClients, dayIdx).filter((r) => r.qty > 0 && r.key !== 'er');
 }
 
 function formatAddress(c) {
@@ -1593,10 +1600,17 @@ function renderClientsView(animate) {
     )
     .join('');
 
+  const dayPubs = getDayPublicationFilters(state.selectedDay);
+  if (state.pubFilter !== 'all' && !dayPubs.some((p) => p.key === state.pubFilter)) {
+    state.pubFilter = 'all';
+  }
+
   const pubFilterHtml = [
-    `<button class="filter-pill pressable ${state.pubFilter === 'all' ? 'active' : ''}" data-pub-filter="all">${escapeHtml(t().allFilter)}</button>`,
-    `<button class="filter-pill pub-monde pressable ${state.pubFilter === 'monde' ? 'active' : ''}" data-pub-filter="monde"><span class="pub-dot"></span><span>Le Monde</span></button>`,
-    `<button class="filter-pill pub-point pressable ${state.pubFilter === 'mags' ? 'active' : ''}" data-pub-filter="mags"><span class="pub-dot"></span><span>Magazines</span></button>`,
+    `<button class="filter-pill pressable ${state.pubFilter === 'all' ? 'active' : ''}" data-pub-filter="all" type="button">${escapeHtml(t().allFilter)}</button>`,
+    ...dayPubs.map(
+      (p) =>
+        `<button class="filter-pill ${p.cls} pressable ${state.pubFilter === p.key ? 'active' : ''}" style="--pub-c:${p.color};" data-pub-filter="${escapeHtml(p.key)}" type="button"><span class="pub-dot"></span><span>${escapeHtml(p.label)}</span><span class="filter-pill-count">${p.qty}</span></button>`
+    ),
   ].join('');
 
   const batchBarHtml = state.activeBatchFilter
@@ -3123,6 +3137,10 @@ document.addEventListener('click', async (e) => {
   if (dayBtn && dayBtn.dataset.day !== undefined) {
     state.selectedDay = Number(dayBtn.dataset.day);
     state.activeBatchFilter = null;
+    const validPubs = getDayPublicationFilters(state.selectedDay);
+    if (state.pubFilter !== 'all' && !validPubs.some((p) => p.key === state.pubFilter)) {
+      state.pubFilter = 'all';
+    }
     render(false);
     return;
   }

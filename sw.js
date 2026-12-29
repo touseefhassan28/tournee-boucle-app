@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tournee-phase2-v11';
+const CACHE_NAME = 'tournee-phase2-v12';
 const APP_SHELL = [
   './',
   './index.html',

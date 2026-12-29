@@ -1401,16 +1401,13 @@ function renderNavHudOnly() {
   const passedStops = groups
     .slice(0, state.navActiveIdx)
     .reduce((sum, g) => sum + g.clients.length, 0);
-  const km = computeRouteDistanceKm(groups);
+  const remainingKm = computeRouteDistanceKm(groups.slice(state.navActiveIdx));
 
   bar.innerHTML = `
-    <span>${passedStops} of ${todayClients.length} stops · ${km} km</span>
-    <span class="nav-progress-right">
-      <span style="color:var(--text-muted);">${groups.length ? `${state.navActiveIdx + 1}/${groups.length} bldgs` : '0 bldgs'}</span>
-      <button id="navStopsDrawerBtn" class="nav-stops-icon-btn pressable" type="button" aria-label="Stops list" title="Stops">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-      </button>
-    </span>
+    <span>${passedStops} of ${todayClients.length} stops · ${remainingKm} km left</span>
+    <button id="navStopsDrawerBtn" class="nav-stops-icon-btn pressable" type="button" aria-label="Stops list" title="Stops">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+    </button>
   `;
 
   if (recenterBtn) {

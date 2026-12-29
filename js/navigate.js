@@ -516,8 +516,17 @@ export class NavigateController {
     if (!('geolocation' in navigator) || this.watchId !== null) return;
     this.watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const { latitude: lat, longitude: lng, heading } = pos.coords;
-        this.currentPos = { lat, lng, heading: Number.isFinite(heading) ? heading : null };
+        const { latitude: lat, longitude: lng, heading, speed } = pos.coords;
+        const prevPos = this.currentPos;
+        const movedFromPrev = prevPos ? haversineMeters(prevPos.lat, prevPos.lng, lat, lng) : 0;
+        const isMoving =
+          (Number.isFinite(speed) && speed >= 0.4) || movedFromPrev >= 2.5;
+        this.currentPos = {
+          lat,
+          lng,
+          heading: Number.isFinite(heading) ? heading : null,
+          isMoving,
+        };
 
         if (this.map && this.maplibregl) {
           if (!this.userMarker) {
@@ -594,7 +603,8 @@ export class NavigateController {
   async maybeFetchTurnByTurn() {
     const groups = this.hooks.getGroups();
     const active = groups[this.activeIndex] || null;
-    if (!this.currentPos || !navigator.onLine || !active || !isValidCoord(active.lat, active.lng)) {
+    // Hide banner when GPS is unavailable, offline, stationary, or stop has no coords
+    if (!this.currentPos || !this.currentPos.isMoving || !navigator.onLine || !active || !isValidCoord(active.lat, active.lng)) {
       if (this.turnCue) {
         this.turnCue = null;
         this.hooks.onUpdateHud(this.getHudState());
@@ -684,6 +694,15 @@ export class NavigateController {
         instruction = 'Make U-turn';
         arrow = 'uturn';
       }
+      // Hide blue banner when maneuver is just "Continue straight" on the current road
+      if (arrow === 'straight') {
+        if (this.turnCue) {
+          this.turnCue = null;
+          this.hooks.onUpdateHud(this.getHudState());
+        }
+        return;
+      }
+
       if (step.name && type !== 'arrive') {
         instruction += ` · ${step.name}`;
       }

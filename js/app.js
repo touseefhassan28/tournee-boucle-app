@@ -246,7 +246,7 @@ const LS = {
   RIDING: 'tb_p2_riding_prefs',
 };
 
-const TAB_ORDER = ['home', 'navigate', 'clients', 'mags', 'messages', 'settings'];
+const TAB_ORDER = ['home', 'navigate', 'clients', 'mags', 'settings'];
 const BUSINESS_REGEX =
   /\b(sarl|mairie|bibliotheque|mediatheque|hotel|ehpad|salon|cafe|bar|restaurant|brasserie|tribunal|lycee|college|credit|banque|bnp|cabinet|centre|rectorat|prefecture|gendarmerie|france bleu|universite|optic|radio|agence|residence|communaute|paroisse|syndicat|boulangerie|intermed|doubs|region|gbm|ville de|groupe|direction|orchestre|maison de|fournil|green man|locanda|best western|carpe diem|figaro|intranquille|alsacien|berthom|kilarney|chez marcel|foyer|atelier|office|bureau)\b/i;
 
@@ -278,6 +278,7 @@ const state = {
   profile: loadJson(LS.PROFILE, { name: '', photo: '' }),
   riding: loadJson(LS.RIDING, { mapTurnsWithMe: false, spokenArrivals: false, autoAdvance: true }),
   selectedDay: getTodayIndex(),
+  lastDateIso: todayIso(),
   search: '',
   pubFilter: 'all',
   activeBatchFilter: null,
@@ -309,7 +310,12 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isSafeDataImage(src) {
+  return typeof src === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(src);
 }
 
 function formatHHMM(date) {
@@ -407,14 +413,30 @@ function parseDaysMask(daysStr) {
   const raw = String(daysStr || 'LMMJVSD').trim();
   if (!raw) return [true, true, true, true, true, true, true];
   const up = raw.toUpperCase();
-  if (/MA|ME|M1|M2/.test(up)) {
-    return [/L/.test(up), /MA|M1/.test(up), /ME|M2/.test(up), /J/.test(up), /V/.test(up), /S/.test(up), /D/.test(up)];
+  if (/MA|ME|M1|M2|LU|JE|VE|SA|DI/.test(up)) {
+    return [
+      /LU|\bL\b/.test(up),
+      /MA|M1/.test(up),
+      /ME|M2/.test(up),
+      /JE|\bJ\b/.test(up),
+      /VE|\bV\b/.test(up),
+      /SA|\bS\b/.test(up),
+      /DI|\bD\b/.test(up),
+    ];
   }
   if (up.length === 7 && /^[LMMJVSD\-_. ]{7}$/.test(up)) {
     return [up[0] === 'L', up[1] === 'M', up[2] === 'M', up[3] === 'J', up[4] === 'V', up[5] === 'S', up[6] === 'D'];
   }
   const mCount = (up.match(/M/g) || []).length;
-  return [up.includes('L'), mCount >= 1, mCount >= 2, up.includes('J'), up.includes('V'), up.includes('S'), up.includes('D')];
+  // Single 'M' without 'L' (e.g. "M", "MJ", "MV", "MD") is typically Wednesday in French press lists
+  const tue = mCount >= 2 || (mCount === 1 && up.includes('L'));
+  const wed = mCount >= 2 || (mCount === 1 && !up.includes('L'));
+  return [up.includes('L'), tue, wed, up.includes('J'), up.includes('V'), up.includes('S'), up.includes('D')];
+}
+
+function encodeDaysMask(mask) {
+  const letters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  return letters.map((ch, i) => (mask[i] ? ch : '_')).join('');
 }
 
 function getClientMagArray(client) {
@@ -522,6 +544,8 @@ function getClientPills(client, dayIdx = state.selectedDay, batchFilter = state.
 
 function clientMatchesPubFilter(client, pubKey, dayIdx) {
   if (!pubKey || pubKey === 'all') return true;
+  if (pubKey === 'monde') return isMondeActiveOnDay(client, dayIdx);
+  if (pubKey === 'mags') return isMagActiveOnDay(client, dayIdx, null);
   const pills = getClientPills(client, dayIdx, null);
   return pills.some((p) => p.key === pubKey || p.label === pubKey);
 }
@@ -546,14 +570,20 @@ function getClientTodayStatus(clientId) {
 }
 
 function getMissedClientsToday() {
+  const todayIds = new Set(getClientsForDay(getTodayIndex()).map((c) => c.id));
   const latestByClient = new Map();
-  state.deliveryLogs.forEach((l) => latestByClient.set(l.client_id, l));
+  state.deliveryLogs.forEach((l) => {
+    if (todayIds.has(l.client_id)) latestByClient.set(l.client_id, l);
+  });
   return Array.from(latestByClient.values()).filter((l) => l.issue_type !== 'delivered');
 }
 
 function getDeliveredCountToday() {
+  const todayIds = new Set(getClientsForDay(getTodayIndex()).map((c) => c.id));
   const latestByClient = new Map();
-  state.deliveryLogs.forEach((l) => latestByClient.set(l.client_id, l));
+  state.deliveryLogs.forEach((l) => {
+    if (todayIds.has(l.client_id)) latestByClient.set(l.client_id, l);
+  });
   return Array.from(latestByClient.values()).filter((l) => l.issue_type === 'delivered').length;
 }
 
@@ -635,12 +665,14 @@ function computeBagRows(clients, dayIdx = getTodayIndex()) {
   const totals = { er: 0, ici: 0, monde: 0 };
   const baseline = (state.activeRoute && state.activeRoute.mairie_baseline) || 18;
   const mairieCount = state.activeRoute ? state.activeRoute.mairie_count : null;
+  let mairieDeltaApplied = false;
 
   clients.forEach((c) => {
     if (isErActiveOnDay(c, dayIdx)) {
       let qty = Number(c.er_qty) || 0;
-      if (mairieCount !== null && mairieCount !== baseline && qty === baseline && /mairie/i.test(c.name || '')) {
-        qty = mairieCount;
+      if (!mairieDeltaApplied && mairieCount !== null && mairieCount !== baseline && /mairie/i.test(c.name || '')) {
+        qty = Math.max(0, qty + (mairieCount - baseline));
+        mairieDeltaApplied = true;
       }
       if (qty > 0) {
         if (c.er_edition && c.er_edition.trim()) totals.ici += qty;
@@ -832,7 +864,7 @@ function renderNavAndHeader() {
   qBadge.textContent = String(qCount);
 
   const avatarEl = document.getElementById('headerAvatar');
-  if (state.profile.photo) {
+  if (isSafeDataImage(state.profile.photo)) {
     avatarEl.src = state.profile.photo;
     avatarEl.style.display = 'block';
   } else {
@@ -857,7 +889,6 @@ function renderNavAndHeader() {
   document.getElementById('navLabelNavigate').textContent = t().nav.navigate;
   document.getElementById('navLabelClients').textContent = t().nav.clients;
   document.getElementById('navLabelMags').textContent = t().nav.mags;
-  document.getElementById('navLabelMessages').textContent = t().nav.messages;
   document.getElementById('navLabelSettings').textContent = t().nav.settings;
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -865,9 +896,13 @@ function renderNavAndHeader() {
   });
 
   const unread = getUnreadMessagesCount();
-  const msgBadge = document.getElementById('navMsgsBadge');
-  msgBadge.style.display = unread > 0 ? 'flex' : 'none';
-  msgBadge.textContent = String(unread);
+  const headerMsgBadge = document.getElementById('headerMsgsBadge');
+  if (headerMsgBadge) {
+    headerMsgBadge.style.display = unread > 0 ? 'flex' : 'none';
+    headerMsgBadge.textContent = String(unread);
+  }
+  const bellBtn = document.getElementById('messagesBellBtn');
+  if (bellBtn) bellBtn.classList.toggle('active', state.activeTab === 'messages');
 
   const pendingMags = state.magBatches.filter((m) => m.status !== 'delivered').length;
   const magBadge = document.getElementById('navMagsBadge');
@@ -1076,9 +1111,18 @@ function renderHomeView(animate) {
   const elapsedStr = isRunning ? formatDuration(Date.now() - new Date(sess.started_at).getTime()) : '';
   const baseline = (state.activeRoute && state.activeRoute.mairie_baseline) || 18;
   const mairieCount = state.activeRoute ? state.activeRoute.mairie_count : null;
+  const unreadCount = getUnreadMessagesCount();
+  const unreadBannerHtml =
+    unreadCount > 0
+      ? `<button class="unread-alert-banner pressable" type="button" data-open-messages="1">
+          <span>🔔 ${unreadCount} ${state.lang === 'fr' ? (unreadCount > 1 ? 'nouveaux messages' : 'nouveau message') : unreadCount > 1 ? 'new messages' : 'new message'}</span>
+          <span class="unread-cta">${state.lang === 'fr' ? 'Lire →' : 'Tap to read →'}</span>
+        </button>`
+      : '';
 
   return `
     <div class="dash-grid">
+      ${unreadBannerHtml}
       <section class="dash-card dash-hero ${cls}" style="${animate ? 'animation-delay:0ms' : ''}">
         <div class="dash-card-head">
           <span class="dash-card-title">${escapeHtml(t().startTodaysRoute)}</span>
@@ -1146,7 +1190,6 @@ function renderNavigateShell() {
           <span id="navGpsPill" class="map-pill gps-wait">Waiting for GPS…</span>
           <div style="display:flex;gap:6px;">
             <button id="navStopsDrawerBtn" class="map-pill pressable" type="button">Stops</button>
-            <button id="navStyleBtn" class="map-pill pressable" type="button">Dark</button>
             <button id="navRecenterBtn" class="map-pill pressable" type="button">Re-centre</button>
           </div>
         </div>
@@ -1160,7 +1203,6 @@ function renderNavigateShell() {
 function renderNavHudOnly() {
   const bar = document.getElementById('navProgressBar');
   const gpsPill = document.getElementById('navGpsPill');
-  const styleBtn = document.getElementById('navStyleBtn');
   const compass = document.getElementById('navOfflineCompass');
   if (!bar) return;
 
@@ -1183,8 +1225,6 @@ function renderNavHudOnly() {
       gpsPill.textContent = 'Waiting for GPS…';
     }
   }
-
-  if (styleBtn) styleBtn.textContent = state.navHud.styleKey === 'dark' ? 'Dark' : 'Liberty';
 
   if (compass) {
     if (state.navHud.mapUnavailable) {
@@ -1281,10 +1321,8 @@ function renderClientsView(animate) {
 
   const pubFilterHtml = [
     `<button class="filter-pill pressable ${state.pubFilter === 'all' ? 'active' : ''}" data-pub-filter="all">${escapeHtml(t().allFilter)}</button>`,
-    ...PUB_CATALOG.map(
-      (p) =>
-        `<button class="filter-pill ${p.cls} pressable ${state.pubFilter === p.key ? 'active' : ''}" data-pub-filter="${escapeHtml(p.key)}"><span class="pub-dot"></span><span>${escapeHtml(p.label)}</span></button>`
-    ),
+    `<button class="filter-pill pub-monde pressable ${state.pubFilter === 'monde' ? 'active' : ''}" data-pub-filter="monde"><span class="pub-dot"></span><span>Le Monde</span></button>`,
+    `<button class="filter-pill pub-point pressable ${state.pubFilter === 'mags' ? 'active' : ''}" data-pub-filter="mags"><span class="pub-dot"></span><span>Magazines</span></button>`,
   ].join('');
 
   const batchBarHtml = state.activeBatchFilter
@@ -1397,7 +1435,6 @@ function renderClientCardHtml(client, isNewSection, staggerIdx) {
           <span class="street-pill">${escapeHtml(client.street || '—')}</span>
           ${doorCode ? `<span class="door-pill">${keySvg}<span>${escapeHtml(doorCode)}</span></span>` : ''}
           ${isNewSection ? `<span class="new-badge">NEW</span><button class="small-btn pressable" data-place-id="${escapeHtml(client.id)}">${escapeHtml(t().placeBtn)}</button>` : ''}
-          <a class="map-pin-btn pressable" href="${buildMapsUrl(client)}" target="_blank" rel="noopener noreferrer" aria-label="Maps">${pinSvg}</a>
           ${
             showHandle
               ? `<span class="drag-handle" data-drag-id="${escapeHtml(client.id)}" aria-label="Drag to reorder">
@@ -1526,13 +1563,15 @@ function renderMessagesView() {
 
 /* --- 6. SETTINGS VIEW --- */
 function renderSettingsView() {
-  const avatarInner = state.profile.photo
-    ? `<img src="${state.profile.photo}" alt="Profile" />`
+  const safePhoto = isSafeDataImage(state.profile.photo) ? state.profile.photo : '';
+  const avatarInner = safePhoto
+    ? `<img src="${safePhoto}" alt="Profile" />`
     : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
 
   const cfg = window.APP_CONFIG || {};
   const slug = state.activeRoute && state.activeRoute.inbound_slug ? state.activeRoute.inbound_slug : '';
   const relayEmail = slug ? `${cfg.RELAY_EMAIL_BASE || 'jack.thomson2801'}+${slug}@${cfg.RELAY_EMAIL_DOMAIN || 'gmail.com'}` : '';
+  const curMapStyle = navCtrl.styleKey || 'dark';
 
   return `
     <div class="dash-grid">
@@ -1548,7 +1587,7 @@ function renderSettingsView() {
             ${escapeHtml(t().profilePhotoHint)}
             <div class="profile-photo-actions">
               <label class="small-btn pressable" for="profilePhotoInput">${escapeHtml(t().changePhoto)}</label>
-              ${state.profile.photo ? `<button id="deleteProfilePhotoBtn" type="button" class="small-btn danger-outline pressable">${escapeHtml(t().deletePhoto)}</button>` : ''}
+              ${safePhoto ? `<button id="deleteProfilePhotoBtn" type="button" class="small-btn danger-outline pressable">${escapeHtml(t().deletePhoto)}</button>` : ''}
             </div>
           </div>
         </div>
@@ -1558,80 +1597,6 @@ function renderSettingsView() {
           <button id="saveProfileBtn" class="btn primary pressable">${escapeHtml(t().saveProfile)}</button>
         </div>
       </section>
-
-      <!-- Active Route Info, Relay Email, CSV & Paste Email -->
-      ${
-        state.activeRoute
-          ? `<section class="dash-card">
-              <h2 class="sheet-title">Active Route: ${escapeHtml(state.activeRoute.name)}</h2>
-              <p class="sheet-sub">Forward daily depot emails to your route relay address, or paste an email / import CSV directly.</p>
-              ${
-                relayEmail
-                  ? `<label class="field-label">Inbound Relay Email</label>
-                     <div class="copy-box">
-                       <code id="relayEmailCode">${escapeHtml(relayEmail)}</code>
-                       <button id="copyRelayBtn" class="small-btn pressable" type="button">Copy</button>
-                     </div>`
-                  : ''
-              }
-              <div class="sheet-footer">
-                <button id="openPasteEmailBtn" class="btn pressable" type="button">Paste Email</button>
-                <button id="openCsvImportBtn" class="btn primary pressable" type="button">Import CSV</button>
-              </div>
-            </section>`
-          : ''
-      }
-
-      <!-- Create Route / Onboarding -->
-      <section class="dash-card">
-        <h2 class="sheet-title">Create New Route</h2>
-        <p class="sheet-sub">Set up a new route with its depot tour codes and auto-generated relay address.</p>
-        <label class="field-label" for="newRouteName">Route Name</label>
-        <input id="newRouteName" class="text-input" type="text" placeholder="Tournée Boucle" />
-        <label class="field-label" for="newRouteTours">Depot Tour Codes (comma-separated)</label>
-        <input id="newRouteTours" class="text-input" type="text" value="BESANCON CENTRE - BOUCLE, BESANCON BATTANT, BESANCON MAIRIE LISTE" />
-        <div class="sheet-footer">
-          <button id="createRouteBtn" class="btn primary pressable" type="button">Create Route</button>
-        </div>
-      </section>
-
-      <!-- Leave / Assign Substitute -->
-      ${
-        state.activeRoute
-          ? `<section class="dash-card">
-              <h2 class="sheet-title">Leave / Assign Substitute</h2>
-              <p class="sheet-sub">Grant temporary access to a substitute courier by email.</p>
-              ${state.routeMembers
-                .map(
-                  (m) => `
-                    <div class="member-row">
-                      <div style="min-width:0;">
-                        <strong>${escapeHtml(m.invite_email || m.user_id || 'Member')}</strong> · <span style="color:#93C5FD;">${escapeHtml(m.role)}</span>
-                        ${m.active_until ? `<div style="font-size:11.5px;color:var(--text-muted);">Until ${escapeHtml(String(m.active_until).slice(0, 10))}</div>` : ''}
-                      </div>
-                      ${m.role !== 'owner' ? `<button class="small-btn danger-outline pressable" data-remove-member="${escapeHtml(m.id)}">Remove</button>` : ''}
-                    </div>
-                  `
-                )
-                .join('')}
-              <label class="field-label" for="subEmail">Substitute Email</label>
-              <input id="subEmail" class="text-input" type="email" placeholder="substitute@gmail.com" />
-              <div class="form-grid-2">
-                <div>
-                  <label class="field-label" for="subFrom">Active From</label>
-                  <input id="subFrom" class="text-input" type="date" value="${todayIso()}" />
-                </div>
-                <div>
-                  <label class="field-label" for="subUntil">Active Until</label>
-                  <input id="subUntil" class="text-input" type="date" />
-                </div>
-              </div>
-              <div class="sheet-footer">
-                <button id="inviteSubBtn" class="btn primary pressable" type="button">Assign Substitute</button>
-              </div>
-            </section>`
-          : ''
-      }
 
       <!-- RIDING Preferences -->
       <section class="dash-card">
@@ -1666,7 +1631,89 @@ function renderSettingsView() {
             <span class="toggle-slider"></span>
           </label>
         </div>
+        <label class="field-label" style="margin-top:12px;">Navigate Map Theme</label>
+        <div class="lang-toggle">
+          <button class="lang-opt pressable ${curMapStyle === 'dark' ? 'active' : ''}" data-set-map-style="dark" type="button">Dark</button>
+          <button class="lang-opt pressable ${curMapStyle === 'liberty' ? 'active' : ''}" data-set-map-style="liberty" type="button">Liberty</button>
+        </div>
       </section>
+
+      <!-- Route Setup & Admin Accordion (collapsed by default) -->
+      <details class="admin-accordion" ${!state.activeRoute ? 'open' : ''}>
+        <summary>Route Setup &amp; Admin</summary>
+        <div class="admin-accordion-body">
+          ${
+            state.activeRoute
+              ? `<section class="dash-card">
+                  <h2 class="sheet-title">Active Route: ${escapeHtml(state.activeRoute.name)}</h2>
+                  <p class="sheet-sub">Forward daily depot emails to your route relay address, or paste an email / import CSV directly.</p>
+                  ${
+                    relayEmail
+                      ? `<label class="field-label">Inbound Relay Email</label>
+                         <div class="copy-box">
+                           <code id="relayEmailCode">${escapeHtml(relayEmail)}</code>
+                           <button id="copyRelayBtn" class="small-btn pressable" type="button">Copy</button>
+                         </div>`
+                      : ''
+                  }
+                  <div class="sheet-footer">
+                    <button id="openPasteEmailBtn" class="btn pressable" type="button">Paste Email</button>
+                    <button id="openCsvImportBtn" class="btn primary pressable" type="button">Import CSV</button>
+                  </div>
+                </section>`
+              : ''
+          }
+
+          <section class="dash-card">
+            <h2 class="sheet-title">Create New Route</h2>
+            <p class="sheet-sub">Set up a new route with its depot tour codes and auto-generated relay address.</p>
+            <label class="field-label" for="newRouteName">Route Name</label>
+            <input id="newRouteName" class="text-input" type="text" placeholder="Tournée Boucle" />
+            <label class="field-label" for="newRouteTours">Depot Tour Codes (comma-separated)</label>
+            <input id="newRouteTours" class="text-input" type="text" value="BESANCON CENTRE - BOUCLE, BESANCON BATTANT, BESANCON MAIRIE LISTE" />
+            <div class="sheet-footer">
+              <button id="createRouteBtn" class="btn primary pressable" type="button">Create Route</button>
+            </div>
+          </section>
+
+          ${
+            state.activeRoute
+              ? `<section class="dash-card">
+                  <h2 class="sheet-title">Leave / Assign Substitute</h2>
+                  <p class="sheet-sub">Grant temporary access to a substitute courier by email.</p>
+                  ${state.routeMembers
+                    .map(
+                      (m) => `
+                        <div class="member-row">
+                          <div style="min-width:0;">
+                            <strong>${escapeHtml(m.invite_email || m.user_id || 'Member')}</strong> · <span style="color:#93C5FD;">${escapeHtml(m.role)}</span>
+                            ${m.active_until ? `<div style="font-size:11.5px;color:var(--text-muted);">Until ${escapeHtml(String(m.active_until).slice(0, 10))}</div>` : ''}
+                          </div>
+                          ${m.role !== 'owner' ? `<button class="small-btn danger-outline pressable" data-remove-member="${escapeHtml(m.id)}">Remove</button>` : ''}
+                        </div>
+                      `
+                    )
+                    .join('')}
+                  <label class="field-label" for="subEmail">Substitute Email</label>
+                  <input id="subEmail" class="text-input" type="email" placeholder="substitute@gmail.com" />
+                  <div class="form-grid-2">
+                    <div>
+                      <label class="field-label" for="subFrom">Active From</label>
+                      <input id="subFrom" class="text-input" type="date" value="${todayIso()}" />
+                    </div>
+                    <div>
+                      <label class="field-label" for="subUntil">Active Until</label>
+                      <input id="subUntil" class="text-input" type="date" />
+                    </div>
+                  </div>
+                  <div class="sheet-footer">
+                    <button id="inviteSubBtn" class="btn primary pressable" type="button">Assign Substitute</button>
+                  </div>
+                </section>`
+              : ''
+          }
+        </div>
+      </details>
 
       <!-- Language, Force Full Sync & Sign Out -->
       <section class="dash-card">
@@ -1720,6 +1767,14 @@ function handleProfilePhotoPick(e) {
  * ========================================================================== */
 async function startOrResumeSession() {
   if (!state.activeRouteId || !state.user) return;
+  // Prime speechSynthesis inside a user gesture so Android Chrome allows later GPS announcements
+  if (state.riding.spokenArrivals && 'speechSynthesis' in window) {
+    try {
+      const prime = new SpeechSynthesisUtterance('');
+      prime.volume = 0;
+      window.speechSynthesis.speak(prime);
+    } catch {}
+  }
   if (!state.routeSession || state.routeSession.finished_at) {
     const todayClients = getClientsForDay(getTodayIndex());
     const newSess = {
@@ -1747,7 +1802,7 @@ function toggleDeliveredForClient(clientId) {
   const prevLogs = structuredClone(state.deliveryLogs);
 
   if (curStatus === 'delivered') {
-    state.deliveryLogs = state.deliveryLogs.filter((l) => !(l.client_id === clientId && l.issue_type === 'delivered'));
+    state.deliveryLogs = state.deliveryLogs.filter((l) => l.client_id !== clientId);
     persistCurrentCache();
     if (state.activeTab === 'navigate') {
       renderNavCarouselOnly();
@@ -1757,7 +1812,7 @@ function toggleDeliveredForClient(clientId) {
 
     mutateOrQueue({
       type: 'deleteDeliveryLog',
-      payload: { route_id: state.activeRouteId, client_id: clientId, log_date: todayIso(), issue_type: 'delivered' },
+      payload: { route_id: state.activeRouteId, client_id: clientId, log_date: todayIso() },
     });
     return;
   }
@@ -1773,6 +1828,8 @@ function toggleDeliveredForClient(clientId) {
     note: '',
     created_at: new Date().toISOString(),
   };
+  // One-row-per-day status: replace any prior log for this client today
+  state.deliveryLogs = state.deliveryLogs.filter((l) => l.client_id !== clientId);
   state.deliveryLogs.push(newLog);
   persistCurrentCache();
 
@@ -1780,10 +1837,11 @@ function toggleDeliveredForClient(clientId) {
     renderNavCarouselOnly();
     renderNavHudOnly();
     navCtrl.renderPins();
+    navCtrl.advanceIfBuildingCompleted(state.navActiveIdx);
   } else render(false);
 
   showToast(t().deliveredLogged, {
-    onCommit: () => mutateOrQueue({ type: 'insertDeliveryLog', payload: newLog }),
+    onCommit: () => mutateOrQueue({ type: 'replaceDeliveryLog', payload: newLog }),
     onUndo: () => {
       state.deliveryLogs = prevLogs;
       persistCurrentCache();
@@ -1870,6 +1928,8 @@ function confirmMissed() {
     created_at: new Date().toISOString(),
   };
 
+  // One-row-per-day status: replace any prior log for this client today
+  state.deliveryLogs = state.deliveryLogs.filter((l) => l.client_id !== client.id);
   state.deliveryLogs.push(newLog);
   persistCurrentCache();
   closeModal('missedModal');
@@ -1883,7 +1943,7 @@ function confirmMissed() {
   }
 
   showToast(t().missedLogged, {
-    onCommit: () => mutateOrQueue({ type: 'insertDeliveryLog', payload: newLog }),
+    onCommit: () => mutateOrQueue({ type: 'replaceDeliveryLog', payload: newLog }),
     onUndo: () => {
       state.deliveryLogs = prevLogs;
       persistCurrentCache();
@@ -1915,10 +1975,35 @@ function openClientModal(clientId = null) {
   document.getElementById('cMondeQty').value = client ? Number(client.monde_qty) || 0 : 0;
   document.getElementById('cErEdition').value = client ? client.er_edition || '' : '';
   document.getElementById('cDays').value = client ? client.days || 'LMMJVSD' : 'LMMJVSD';
+  renderDaysPicker(parseDaysMask(document.getElementById('cDays').value));
   document.getElementById('cMondeDays').value = client ? client.monde_days || '' : '';
   document.getElementById('cMagazines').value = client ? formatMagazinesToString(client.magazines) : '';
   document.getElementById('cMagDay').value = client ? client.mag_day || '' : '';
+
+  const mapsWrap = document.getElementById('clientMapsWrap');
+  const mapsLink = document.getElementById('clientMapsLink');
+  if (mapsWrap && mapsLink) {
+    if (client && (client.street || client.number)) {
+      mapsLink.href = buildMapsUrl(client);
+      mapsWrap.style.display = 'block';
+    } else {
+      mapsWrap.style.display = 'none';
+    }
+  }
   openModal('clientModal');
+}
+
+function renderDaysPicker(mask) {
+  const picker = document.getElementById('cDaysPicker');
+  if (!picker) return;
+  const labels = t().daysShort;
+  picker.innerHTML = labels
+    .map(
+      (lbl, idx) =>
+        `<button type="button" class="day-toggle-btn pressable ${mask[idx] ? 'active' : ''}" data-day-toggle="${idx}">${escapeHtml(lbl)}</button>`
+    )
+    .join('');
+  document.getElementById('cDays').value = encodeDaysMask(mask);
 }
 
 async function saveClientFromModal() {
@@ -2003,8 +2088,6 @@ function stopEditingClient() {
 function openFinishModal() {
   const missed = getMissedClientsToday();
   document.getElementById('finishTitle').textContent = t().finishTitle;
-  document.getElementById('finishNoteLabel').textContent = t().finishNoteLabel;
-  document.getElementById('finishNoteInput').value = '';
   document.getElementById('finishCancelBtn').textContent = t().cancel;
   document.getElementById('finishConfirmBtn').textContent = t().confirmFinish;
   const listEl = document.getElementById('finishMissedList');
@@ -2088,7 +2171,8 @@ function renderStopsDrawerContents() {
 
   pubTabs.innerHTML = [
     `<button class="filter-pill pressable ${state.stopsDrawerPub === 'all' ? 'active' : ''}" data-drawer-pub="all">All</button>`,
-    ...PUB_CATALOG.map((p) => `<button class="filter-pill ${p.cls} pressable ${state.stopsDrawerPub === p.key ? 'active' : ''}" data-drawer-pub="${escapeHtml(p.key)}"><span class="pub-dot"></span><span>${escapeHtml(p.label)}</span></button>`),
+    `<button class="filter-pill pub-monde pressable ${state.stopsDrawerPub === 'monde' ? 'active' : ''}" data-drawer-pub="monde"><span class="pub-dot"></span><span>Le Monde</span></button>`,
+    `<button class="filter-pill pub-point pressable ${state.stopsDrawerPub === 'mags' ? 'active' : ''}" data-drawer-pub="mags"><span class="pub-dot"></span><span>Magazines</span></button>`,
   ].join('');
 
   const allGroups = groupClientsByBuilding(getClientsForDay(todayIdx));
@@ -2194,6 +2278,18 @@ document.getElementById('csvRunBtn').addEventListener('click', async () => {
   const btn = document.getElementById('csvRunBtn');
   const statusEl = document.getElementById('csvImportStatus');
   const doGeocode = document.getElementById('csvGeocodeCheck').checked;
+  const modeSel = document.getElementById('csvImportMode');
+  const importMode = modeSel ? modeSel.value : 'append';
+  const activeCount = state.clients.filter((c) => c.status === 'active').length;
+
+  if (activeCount > 0) {
+    const promptMsg =
+      importMode === 'replace'
+        ? `Replace mode: this will mark ${activeCount} existing active clients as Stopped and import ${state.csvParsed.rows.length} rows from CSV. Continue?`
+        : `Append mode: you already have ${activeCount} active clients. Importing ${state.csvParsed.rows.length} rows will APPEND them (may create duplicates). Continue?`;
+    if (!window.confirm(promptMsg)) return;
+  }
+
   btn.disabled = true;
 
   const map = {};
@@ -2249,6 +2345,14 @@ document.getElementById('csvRunBtn').addEventListener('click', async () => {
 
   statusEl.textContent = `Uploading ${payload.length} clients to Supabase…`;
   try {
+    if (importMode === 'replace' && activeCount > 0) {
+      const { error: stopErr } = await sb
+        .from('clients')
+        .update({ status: 'stopped' })
+        .eq('route_id', state.activeRouteId)
+        .eq('status', 'active');
+      if (stopErr) throw stopErr;
+    }
     for (let i = 0; i < payload.length; i += 100) {
       const { error } = await sb.from('clients').insert(payload.slice(i, i + 100));
       if (error) throw error;
@@ -2551,6 +2655,19 @@ window.addEventListener(
 );
 
 let wakeLockSentinel = null;
+async function acquireWakeLock() {
+  if (!('wakeLock' in navigator)) return false;
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener('release', () => {
+      wakeLockSentinel = null;
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function toggleWakeLock() {
   if (!('wakeLock' in navigator)) {
     showToast(t().wakeUnsupported);
@@ -2565,16 +2682,32 @@ async function toggleWakeLock() {
     renderNavAndHeader();
     showToast(t().wakeOff);
   } else {
-    try {
-      wakeLockSentinel = await navigator.wakeLock.request('screen');
+    const ok = await acquireWakeLock();
+    if (ok) {
       state.wakeLockEnabled = true;
       renderNavAndHeader();
       showToast(t().wakeOn);
-    } catch {
+    } else {
       showToast(t().wakeUnsupported);
     }
   }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  // Auto-recover Wake Lock after screen lock or app switch
+  if (state.wakeLockEnabled && !wakeLockSentinel) {
+    acquireWakeLock();
+  }
+  // Midnight rollover check: reset selectedDay & re-sync if date changed overnight
+  const nowDate = todayIso();
+  if (nowDate !== state.lastDateIso) {
+    state.lastDateIso = nowDate;
+    state.selectedDay = getTodayIndex();
+    if (state.activeRouteId) loadActiveRoute(false, true);
+    else render(false);
+  }
+});
 
 /* ============================================================================
  * GLOBAL CLICK & CHANGE DELEGATION
@@ -2601,17 +2734,30 @@ document.addEventListener('click', async (e) => {
     if (state.session) await onSignedIn(state.session);
     return;
   }
+  if (e.target.closest('[data-open-messages]') || e.target.closest('#messagesBellBtn')) {
+    setTab('messages');
+    return;
+  }
+  const dayTog = e.target.closest('[data-day-toggle]');
+  if (dayTog) {
+    const idx = Number(dayTog.dataset.dayToggle);
+    const mask = parseDaysMask(document.getElementById('cDays').value);
+    mask[idx] = !mask[idx];
+    renderDaysPicker(mask);
+    return;
+  }
+  const mapStyleBtn = e.target.closest('[data-set-map-style]');
+  if (mapStyleBtn) {
+    const nextStyle = navCtrl.setStyleKey(mapStyleBtn.dataset.setMapStyle);
+    state.navHud.styleKey = nextStyle;
+    render(false);
+    return;
+  }
 
   // Navigate tab buttons
   if (e.target.id === 'navPrevBldgBtn') { navCtrl.manualSelect(state.navActiveIdx - 1); return; }
   if (e.target.id === 'navNextBldgBtn') { navCtrl.manualSelect(state.navActiveIdx + 1); return; }
   if (e.target.id === 'navRecenterBtn') { navCtrl.recenter(); return; }
-  if (e.target.id === 'navStyleBtn') {
-    const nextStyle = navCtrl.toggleStyle();
-    state.navHud.styleKey = nextStyle;
-    renderNavHudOnly();
-    return;
-  }
   if (e.target.id === 'navStopsDrawerBtn') { openStopsDrawer(); return; }
 
   const delivBtn = e.target.closest('[data-nav-deliver]');
@@ -2736,10 +2882,21 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (e.target.id === 'inviteSubBtn') {
-    const email = document.getElementById('subEmail').value.trim();
+    const email = document.getElementById('subEmail').value.trim().toLowerCase();
     const from = document.getElementById('subFrom').value;
     const until = document.getElementById('subUntil').value;
     if (!email || !state.activeRouteId) return;
+    if (from && until && until < from) {
+      showToast('Active Until date cannot be earlier than Active From.');
+      return;
+    }
+    const alreadyMember = state.routeMembers.some(
+      (m) => String(m.invite_email || '').trim().toLowerCase() === email
+    );
+    if (alreadyMember) {
+      showToast(`${email} is already invited on this route.`);
+      return;
+    }
     try {
       await inviteRouteMember({
         routeId: state.activeRouteId,
@@ -2875,6 +3032,10 @@ if ('serviceWorker' in navigator) {
 
 sb.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_OUT' || !session) {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
     navCtrl.unmount();
     state.session = null;
     state.user = null;

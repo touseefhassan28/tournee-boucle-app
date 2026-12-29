@@ -158,9 +158,18 @@ function processDepotEmailForRoute_(route, rawText, dateStr) {
       : ['BESANCON CENTRE - BOUCLE', 'BESANCON BATTANT', 'BESANCON MAIRIE LISTE'];
 
   const existingClients = sbRequest_('get', 'clients?route_id=eq.' + encodeURIComponent(route.id) + '&select=*') || [];
+  const existingMsgs =
+    sbRequest_(
+      'get',
+      'messages?route_id=eq.' + encodeURIComponent(route.id) + '&msg_date=eq.' + encodeURIComponent(dateStr) + '&select=text_fr'
+    ) || [];
   const tourSections = splitByTours_(text, tours);
 
   const seenFree = {};
+  existingMsgs.forEach((m) => {
+    const k = normalizeKey_(m.text_fr);
+    if (k) seenFree[k] = true;
+  });
   const allMonde = [];
   let hasDist = false;
   let hasMairie = false;

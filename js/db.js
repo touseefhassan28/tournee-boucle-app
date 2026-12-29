@@ -2,13 +2,21 @@
 
 const CFG = window.APP_CONFIG || {};
 export const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
 });
 
 export const QUEUE_KEY = 'tb_offline_queue_v2';
 
 export function normalizeStr(str) {
-  return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 }
 
 export function makeBuildingKey(street, number) {
@@ -32,10 +40,15 @@ export function getMondayIso(date = new Date()) {
 export function formatMagazinesForDb(magInput) {
   if (Array.isArray(magInput)) return magInput;
   if (!magInput) return [];
-  return String(magInput).split(',').map((p) => p.trim()).filter(Boolean).map((p) => {
-    const [rawName, rawQty] = p.split(':');
-    return { name: (rawName || '').trim(), qty: Math.max(1, Number(rawQty) || 1) };
-  }).filter((m) => m.name);
+  return String(magInput)
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const [rawName, rawQty] = part.split(':');
+      return { name: (rawName || '').trim(), qty: Math.max(1, Number(rawQty) || 1) };
+    })
+    .filter((m) => m.name);
 }
 
 export function formatMagazinesToString(magJson) {
@@ -45,105 +58,322 @@ export function formatMagazinesToString(magJson) {
   return magJson.map((m) => `${m.name}:${m.qty || 1}`).join(', ');
 }
 
-function routeCacheKey(routeId) { return `tb_route_cache_v2_${routeId}`; }
-export function loadRouteCache(routeId) { try { const r = localStorage.getItem(routeCacheKey(routeId)); return r ? JSON.parse(r) : null; } catch { return null; } }
-export function saveRouteCache(routeId, data) { try { localStorage.setItem(routeCacheKey(routeId), JSON.stringify(data)); } catch {} }
-export function loadOfflineQueue() { try { const r = localStorage.getItem(QUEUE_KEY); return r ? JSON.parse(r) : []; } catch { return []; } }
-export function saveOfflineQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch {} }
-export function enqueueMutation(op) { const q = loadOfflineQueue(); q.push({ ...op, queuedAt: new Date().toISOString() }); saveOfflineQueue(q); return q.length; }
+/* ============================================================================
+ * CACHE & OFFLINE MUTATION QUEUE
+ * ========================================================================== */
+function routeCacheKey(routeId) {
+  return `tb_route_cache_v2_${routeId}`;
+}
+
+export function loadRouteCache(routeId) {
+  try {
+    const raw = localStorage.getItem(routeCacheKey(routeId));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRouteCache(routeId, data) {
+  try {
+    localStorage.setItem(routeCacheKey(routeId), JSON.stringify(data));
+  } catch {}
+}
+
+export function loadOfflineQueue() {
+  try {
+    const raw = localStorage.getItem(QUEUE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveOfflineQueue(queue) {
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+  } catch {}
+}
+
+export function enqueueMutation(op) {
+  const q = loadOfflineQueue();
+  q.push({ ...op, queuedAt: new Date().toISOString() });
+  saveOfflineQueue(q);
+  return q.length;
+}
 
 async function executeMutation(op) {
   switch (op.type) {
-    case 'upsertClient': { const { error } = await sb.from('clients').upsert(op.payload, { onConflict: 'id' }); if (error) throw error; return; }
-    case 'insertClient': { const { error } = await sb.from('clients').insert(op.payload); if (error) throw error; return; }
-    case 'updateClient': { const { id, ...fields } = op.payload; const { error } = await sb.from('clients').update(fields).eq('id', id); if (error) throw error; return; }
+    case 'upsertClient': {
+      const { error } = await sb.from('clients').upsert(op.payload, { onConflict: 'id' });
+      if (error) throw error;
+      return;
+    }
+    case 'insertClient': {
+      const { error } = await sb.from('clients').insert(op.payload);
+      if (error) throw error;
+      return;
+    }
+    case 'updateClient': {
+      const { id, ...fields } = op.payload;
+      const { error } = await sb.from('clients').update(fields).eq('id', id);
+      if (error) throw error;
+      return;
+    }
     case 'batchUpdateOrder': {
       for (const u of op.updates) {
-        const { error } = await sb.from('clients').update({ sort_order: u.sort_order, status: u.status || 'active' }).eq('id', u.id);
+        const { error } = await sb
+          .from('clients')
+          .update({ sort_order: u.sort_order, status: u.status || 'active' })
+          .eq('id', u.id);
         if (error) throw error;
       }
       return;
     }
-    case 'insertDeliveryLog': { const { error } = await sb.from('delivery_logs').insert(op.payload); if (error) throw error; return; }
+    case 'insertDeliveryLog': {
+      const { error } = await sb.from('delivery_logs').insert(op.payload);
+      if (error) throw error;
+      return;
+    }
+    case 'replaceDeliveryLog': {
+      const { error: delErr } = await sb
+        .from('delivery_logs')
+        .delete()
+        .eq('route_id', op.payload.route_id)
+        .eq('client_id', op.payload.client_id)
+        .eq('log_date', op.payload.log_date);
+      if (delErr) throw delErr;
+      const { error: insErr } = await sb.from('delivery_logs').insert(op.payload);
+      if (insErr) throw insErr;
+      return;
+    }
     case 'deleteDeliveryLog': {
-      let q = sb.from('delivery_logs').delete().eq('route_id', op.payload.route_id).eq('client_id', op.payload.client_id).eq('log_date', op.payload.log_date);
+      let q = sb
+        .from('delivery_logs')
+        .delete()
+        .eq('route_id', op.payload.route_id)
+        .eq('client_id', op.payload.client_id)
+        .eq('log_date', op.payload.log_date);
       if (op.payload.issue_type) q = q.eq('issue_type', op.payload.issue_type);
       const { error } = await q;
       if (error) throw error;
       return;
     }
-    case 'upsertMagBatch': { const { error } = await sb.from('magazine_batches').upsert(op.payload, { onConflict: 'route_id,week_start,batch_type' }); if (error) throw error; return; }
-    case 'upsertSession': { const { error } = await sb.from('route_sessions').upsert(op.payload, { onConflict: 'id' }); if (error) throw error; return; }
-    case 'updateRoute': { const { id, ...fields } = op.payload; const { error } = await sb.from('routes').update(fields).eq('id', id); if (error) throw error; return; }
-    default: return;
+    case 'upsertMagBatch': {
+      const { error } = await sb
+        .from('magazine_batches')
+        .upsert(op.payload, { onConflict: 'route_id,week_start,batch_type' });
+      if (error) throw error;
+      return;
+    }
+    case 'upsertSession': {
+      const { error } = await sb.from('route_sessions').upsert(op.payload, { onConflict: 'id' });
+      if (error) throw error;
+      return;
+    }
+    case 'updateRoute': {
+      const { id, ...fields } = op.payload;
+      const { error } = await sb.from('routes').update(fields).eq('id', id);
+      if (error) throw error;
+      return;
+    }
+    default:
+      return;
   }
 }
 
 export async function mutateOrQueue(op) {
-  if (!navigator.onLine) { enqueueMutation(op); return { ok: true, queued: true }; }
-  try { await executeMutation(op); return { ok: true, queued: false }; }
-  catch (err) { enqueueMutation(op); return { ok: false, queued: true, error: err }; }
+  if (!navigator.onLine) {
+    enqueueMutation(op);
+    return { ok: true, queued: true };
+  }
+  try {
+    await executeMutation(op);
+    return { ok: true, queued: false };
+  } catch (err) {
+    console.warn('Mutation queued offline:', op.type, err);
+    enqueueMutation(op);
+    return { ok: false, queued: true, error: err };
+  }
 }
 
 export async function flushOfflineQueue() {
   if (!navigator.onLine) return loadOfflineQueue().length;
   const q = loadOfflineQueue();
   if (!q.length) return 0;
+
   const remaining = [];
   for (const op of q) {
-    try { await executeMutation(op); } catch { remaining.push(op); }
+    try {
+      await executeMutation(op);
+    } catch (err) {
+      console.warn('Flush failed for op:', op.type, err);
+      remaining.push(op);
+    }
   }
   saveOfflineQueue(remaining);
   return remaining.length;
 }
 
-export async function getCurrentSession() { const { data, error } = await sb.auth.getSession(); if (error) throw error; return data.session; }
-export async function signInWithMagicLink(email) {
-  const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+/* ============================================================================
+ * AUTH & ROUTES
+ * ========================================================================== */
+export async function getCurrentSession() {
+  const { data, error } = await sb.auth.getSession();
   if (error) throw error;
+  return data.session;
 }
-export async function signInWithGoogle() {
-  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname } });
-  if (error) throw error;
-}
-export async function signOut() { const { error } = await sb.auth.signOut(); if (error) throw error; }
-export async function claimPendingInvites() { try { const { data } = await sb.rpc('claim_pending_invites'); return data || 0; } catch { return 0; } }
-export async function createRouteRpc({ name, depotTourCodes, inboundSlug, mairieBaseline = 18, language = 'en' }) {
-  const { data, error } = await sb.rpc('create_route', { p_name: name, p_depot_tour_codes: depotTourCodes || [], p_inbound_slug: inboundSlug || null, p_mairie_baseline: Number(mairieBaseline) || 18, p_language: language || 'en' });
-  if (error) throw error;
-  return data;
-}
-export async function fetchUserRoutes() { const { data, error } = await sb.from('routes').select('*').order('created_at', { ascending: true }); if (error) throw error; return data || []; }
-export async function fetchRouteMembers(routeId) { const { data, error } = await sb.from('route_members').select('*').eq('route_id', routeId).order('created_at', { ascending: true }); if (error) throw error; return data || []; }
-export async function inviteRouteMember({ routeId, email, role = 'substitute', activeFrom, activeUntil }) {
-  const { data, error } = await sb.from('route_members').insert({ route_id: routeId, invite_email: email.trim().toLowerCase(), role, active_from: activeFrom || new Date().toISOString(), active_until: activeUntil || null }).select().single();
-  if (error) throw error;
-  return data;
-}
-export async function removeRouteMember(memberId) { const { error } = await sb.from('route_members').delete().eq('id', memberId); if (error) throw error; }
 
+export async function signInWithMagicLink(email) {
+  const redirectTo = window.location.origin + window.location.pathname;
+  const { error } = await sb.auth.signInWithOtp({
+    email: email.trim(),
+    options: { emailRedirectTo: redirectTo },
+  });
+  if (error) throw error;
+}
+
+export async function signInWithGoogle() {
+  const redirectTo = window.location.origin + window.location.pathname;
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo },
+  });
+  if (error) throw error;
+}
+
+export async function signOut() {
+  const { error } = await sb.auth.signOut();
+  if (error) throw error;
+}
+
+export async function claimPendingInvites() {
+  try {
+    const { data, error } = await sb.rpc('claim_pending_invites');
+    if (error) {
+      console.warn('claim_pending_invites:', error.message);
+      return 0;
+    }
+    return data || 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function createRouteRpc({ name, depotTourCodes, inboundSlug, mairieBaseline = 18, language = 'en' }) {
+  const { data, error } = await sb.rpc('create_route', {
+    p_name: name,
+    p_depot_tour_codes: depotTourCodes || [],
+    p_inbound_slug: inboundSlug || null,
+    p_mairie_baseline: Number(mairieBaseline) || 18,
+    p_language: language || 'en',
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function fetchUserRoutes() {
+  const { data, error } = await sb.from('routes').select('*').order('created_at', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function fetchRouteMembers(routeId) {
+  const { data, error } = await sb
+    .from('route_members')
+    .select('*')
+    .eq('route_id', routeId)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function inviteRouteMember({ routeId, email, role = 'substitute', activeFrom, activeUntil }) {
+  const { data, error } = await sb
+    .from('route_members')
+    .insert({
+      route_id: routeId,
+      invite_email: email.trim().toLowerCase(),
+      role,
+      active_from: activeFrom || new Date().toISOString(),
+      active_until: activeUntil || null,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function removeRouteMember(memberId) {
+  const { error } = await sb.from('route_members').delete().eq('id', memberId);
+  if (error) throw error;
+}
+
+/* ============================================================================
+ * DELTA SYNC (Full on first load; incremental updated_at > last_synced_at after)
+ * ========================================================================== */
 export async function syncRouteData(routeId, { forceFull = false } = {}) {
   await flushOfflineQueue();
-  const existingCache = forceFull ? null : loadRouteCache(routeId);
-  const lastSyncedAt = existingCache && existingCache.last_synced_at ? existingCache.last_synced_at : null;
-  const isDelta = Boolean(lastSyncedAt && !forceFull);
-  const nowIso = new Date().toISOString();
-  const weekStart = getMondayIso();
+
   const today = todayIso();
+  const weekStart = getMondayIso();
+  const existingCache = forceFull ? null : loadRouteCache(routeId);
+  // Trigger one automatic full sync per calendar day on first morning open (clears hard-deleted rows)
+  const needsDailyFull = !existingCache || existingCache.last_full_sync_date !== today;
+  const effectiveForceFull = forceFull || needsDailyFull;
+  const lastSyncedAt = !effectiveForceFull && existingCache && existingCache.last_synced_at ? existingCache.last_synced_at : null;
+  const isDelta = Boolean(lastSyncedAt);
 
+  // 1. Route metadata
+  const routeReq = sb.from('routes').select('*').eq('id', routeId).single();
+
+  // 2. Clients (full or delta)
   let clientsReq = sb.from('clients').select('*').eq('route_id', routeId);
-  clientsReq = isDelta ? clientsReq.gt('updated_at', lastSyncedAt) : clientsReq.order('sort_order', { ascending: true });
+  if (isDelta) {
+    clientsReq = clientsReq.gt('updated_at', lastSyncedAt);
+  } else {
+    clientsReq = clientsReq.order('sort_order', { ascending: true });
+  }
 
+  // 3. Messages (full latest 50 or delta)
   let msgsReq = sb.from('messages').select('*').eq('route_id', routeId).order('created_at', { ascending: false });
-  msgsReq = isDelta ? msgsReq.gt('created_at', lastSyncedAt) : msgsReq.limit(50);
+  if (isDelta) {
+    msgsReq = msgsReq.gt('created_at', lastSyncedAt);
+  } else {
+    msgsReq = msgsReq.limit(50);
+  }
+
+  // 4. Magazine batches (current week + any pending/postponed)
+  const magsReq = sb
+    .from('magazine_batches')
+    .select('*')
+    .eq('route_id', routeId)
+    .or(`week_start.gte.${weekStart},status.eq.pending,status.eq.postponed`);
+
+  // 5. Today's delivery logs
+  const logsReq = sb
+    .from('delivery_logs')
+    .select('*')
+    .eq('route_id', routeId)
+    .eq('log_date', today)
+    .order('created_at', { ascending: true });
+
+  // 6. Today's route session
+  const sessReq = sb
+    .from('route_sessions')
+    .select('*')
+    .eq('route_id', routeId)
+    .eq('session_date', today)
+    .order('created_at', { ascending: false })
+    .limit(1);
 
   const [routeRes, clientsRes, msgsRes, magsRes, logsRes, sessRes] = await Promise.all([
-    sb.from('routes').select('*').eq('id', routeId).single(),
+    routeReq,
     clientsReq,
     msgsReq,
-    sb.from('magazine_batches').select('*').eq('route_id', routeId).or(`week_start.gte.${weekStart},status.eq.pending,status.eq.postponed`),
-    sb.from('delivery_logs').select('*').eq('route_id', routeId).eq('log_date', today).order('created_at', { ascending: true }),
-    sb.from('route_sessions').select('*').eq('route_id', routeId).eq('session_date', today).order('created_at', { ascending: false }).limit(1),
+    magsReq,
+    logsReq,
+    sessReq,
   ]);
 
   if (routeRes.error) throw routeRes.error;
@@ -153,6 +383,7 @@ export async function syncRouteData(routeId, { forceFull = false } = {}) {
   if (logsRes.error) throw logsRes.error;
   if (sessRes.error) throw sessRes.error;
 
+  // Merge clients (Delta Sync preserves soft-deleted status='stopped' updates!)
   let mergedClients;
   if (isDelta && existingCache && Array.isArray(existingCache.clients)) {
     const map = new Map(existingCache.clients.map((c) => [c.id, c]));
@@ -162,21 +393,30 @@ export async function syncRouteData(routeId, { forceFull = false } = {}) {
     mergedClients = (clientsRes.data || []).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   }
 
+  // Merge messages
   let mergedMessages;
   if (isDelta && existingCache && Array.isArray(existingCache.messages)) {
     const map = new Map(existingCache.messages.map((m) => [m.id, m]));
     (msgsRes.data || []).forEach((m) => map.set(m.id, m));
-    mergedMessages = Array.from(map.values()).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, 50);
+    mergedMessages = Array.from(map.values())
+      .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+      .slice(0, 50);
   } else {
     mergedMessages = (msgsRes.data || []).slice(0, 50);
   }
 
+  // Ensure current week has Mon & Thu batch rows in UI (auto-seed if missing)
   let magBatches = magsRes.data || [];
+  const hasMon = magBatches.some((b) => b.week_start === weekStart && b.batch_type === 'mon');
+  const hasThu = magBatches.some((b) => b.week_start === weekStart && b.batch_type === 'thu');
   const toSeed = [];
-  if (!magBatches.some((b) => b.week_start === weekStart && b.batch_type === 'mon')) toSeed.push({ route_id: routeId, week_start: weekStart, batch_type: 'mon', status: 'pending' });
-  if (!magBatches.some((b) => b.week_start === weekStart && b.batch_type === 'thu')) toSeed.push({ route_id: routeId, week_start: weekStart, batch_type: 'thu', status: 'pending' });
+  if (!hasMon) toSeed.push({ route_id: routeId, week_start: weekStart, batch_type: 'mon', status: 'pending' });
+  if (!hasThu) toSeed.push({ route_id: routeId, week_start: weekStart, batch_type: 'thu', status: 'pending' });
   if (toSeed.length) {
-    const { data: seeded } = await sb.from('magazine_batches').upsert(toSeed, { onConflict: 'route_id,week_start,batch_type' }).select();
+    const { data: seeded } = await sb
+      .from('magazine_batches')
+      .upsert(toSeed, { onConflict: 'route_id,week_start,batch_type' })
+      .select();
     if (seeded && seeded.length) {
       const mMap = new Map(magBatches.map((b) => [`${b.week_start}_${b.batch_type}`, b]));
       seeded.forEach((b) => mMap.set(`${b.week_start}_${b.batch_type}`, b));
@@ -184,21 +424,52 @@ export async function syncRouteData(routeId, { forceFull = false } = {}) {
     }
   }
 
-  const result = { route: routeRes.data, clients: mergedClients, messages: mergedMessages, magBatches, deliveryLogs: logsRes.data || [], session: (sessRes.data && sessRes.data[0]) || null, last_synced_at: nowIso, isDelta };
+  // Derive last_synced_at from max(server updated_at/created_at) minus 60s overlap to prevent client clock skew gaps
+  let maxServerMs = 0;
+  const trackTs = (val) => {
+    if (!val) return;
+    const ms = Date.parse(val);
+    if (Number.isFinite(ms) && ms > maxServerMs) maxServerMs = ms;
+  };
+  trackTs(routeRes.data && routeRes.data.updated_at);
+  mergedClients.forEach((c) => trackTs(c.updated_at));
+  mergedMessages.forEach((m) => trackTs(m.created_at));
+  magBatches.forEach((b) => trackTs(b.updated_at));
+  const safeCursorMs = maxServerMs > 0 ? maxServerMs - 60000 : Date.now() - 60000;
+  const nextLastSyncedAt = new Date(safeCursorMs).toISOString();
+
+  const result = {
+    route: routeRes.data,
+    clients: mergedClients,
+    messages: mergedMessages,
+    magBatches,
+    deliveryLogs: logsRes.data || [],
+    session: (sessRes.data && sessRes.data[0]) || null,
+    last_synced_at: nextLastSyncedAt,
+    last_full_sync_date: effectiveForceFull ? today : (existingCache && existingCache.last_full_sync_date) || today,
+    isDelta,
+  };
+
   saveRouteCache(routeId, result);
   return result;
 }
 
+/* ============================================================================
+ * FREE FRANCE GÉOPLATEFORME GEOCODING (https://data.geopf.fr/geocodage/search/)
+ * ========================================================================== */
 export async function geocodeAddress(number, street, city = 'Besançon') {
   const q = [number, street, city, 'France'].filter(Boolean).join(' ').trim();
   if (!q) return null;
   try {
-    const res = await fetch(`https://data.geopf.fr/geocodage/search/?q=${encodeURIComponent(q)}&limit=1`);
+    const url = `https://data.geopf.fr/geocodage/search/?q=${encodeURIComponent(q)}&limit=1`;
+    const res = await fetch(url);
     if (!res.ok) return null;
     const data = await res.json();
     const feat = data && data.features && data.features[0];
     if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return null;
     const [lng, lat] = feat.geometry.coordinates;
     return { lat: Number(lat), lng: Number(lng) };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }

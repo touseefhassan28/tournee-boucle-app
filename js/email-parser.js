@@ -231,6 +231,17 @@ export async function parseAndApplyPastedEmail({ rawText, route, existingClients
   const tourSections = splitByTours(text, tours);
   const dateStr = todayIso();
   const seenMsgs = new Set();
+  try {
+    const { data: existingMsgs } = await sb
+      .from('messages')
+      .select('text_fr')
+      .eq('route_id', route.id)
+      .eq('msg_date', dateStr);
+    (existingMsgs || []).forEach((m) => {
+      const k = normalizeKey(m.text_fr);
+      if (k) seenMsgs.add(k);
+    });
+  } catch {}
   const allMonde = [];
   let hasDist = false;
   let hasMairie = false;

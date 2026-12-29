@@ -28,6 +28,12 @@
             <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
           </svg>
         </button>
+        <button id="messagesBellBtn" class="icon-btn pressable" title="Messages" aria-label="Messages">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="headerMsgsBadge" class="badge-count" style="display:none;background:#EF4444;color:#FFFFFF;">0</span>
+        </button>
         <button id="addClientBtn" class="icon-btn pressable" style="display:none;" title="Add client" aria-label="Add client">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
             <path d="M12 5v14M5 12h14"/>
@@ -52,7 +58,7 @@
 
   <main id="appMain"></main>
 
-  <!-- Floating Auto-Hide Pill Bottom Navigation (6 Tabs) -->
+  <!-- Floating Auto-Hide Pill Bottom Navigation (5 Tabs) -->
   <div id="bottomNavWrap" class="bottom-nav-wrap" style="display:none;">
     <nav id="bottomNav" class="bottom-nav" aria-label="Primary navigation">
       <button class="nav-item pressable" data-tab="home">
@@ -87,15 +93,6 @@
           <span id="navMagsBadge" class="nav-badge" style="display:none;background:#A855F7;color:#FFFFFF;">0</span>
         </span>
         <span id="navLabelMags">Mags</span>
-      </button>
-      <button class="nav-item pressable" data-tab="messages">
-        <span class="nav-icon-wrap">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-          </svg>
-          <span id="navMsgsBadge" class="nav-badge" style="display:none;">0</span>
-        </span>
-        <span id="navLabelMessages">Messages</span>
       </button>
       <button class="nav-item pressable" data-tab="settings">
         <span class="nav-icon-wrap">
@@ -162,16 +159,12 @@
         </div>
       </div>
 
-      <div class="form-grid-2">
-        <div>
-          <label class="field-label" for="cDays">ER Days (LMMJVSD)</label>
-          <input id="cDays" class="text-input" type="text" placeholder="LMMJVS" />
-        </div>
-        <div>
-          <label class="field-label" for="cMondeDays">Le Monde Days</label>
-          <input id="cMondeDays" class="text-input" type="text" placeholder="LMMJVSD (optional)" />
-        </div>
-      </div>
+      <label class="field-label">ER Delivery Days</label>
+      <div id="cDaysPicker" class="day-toggle-grid"></div>
+      <input id="cDays" type="hidden" value="LMMJVSD" />
+
+      <label class="field-label" for="cMondeDays">Le Monde Days (optional)</label>
+      <input id="cMondeDays" class="text-input" type="text" placeholder="MMJVSD or _MMJVSD" />
 
       <label class="field-label" for="cErEdition">ER Edition (optional)</label>
       <input id="cErEdition" class="text-input" type="text" placeholder="ici Besançon" />
@@ -187,7 +180,14 @@
         </div>
       </div>
 
-      <div id="stopClientWrap" style="margin-top:14px;display:none;">
+      <div id="clientMapsWrap" style="margin-top:12px;display:none;">
+        <a id="clientMapsLink" class="btn pressable" href="#" target="_blank" rel="noopener noreferrer" style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span>Open Address in Maps</span>
+        </a>
+      </div>
+
+      <div id="stopClientWrap" style="margin-top:10px;display:none;">
         <button id="stopClientBtn" class="btn danger-outline pressable" style="width:100%;"></button>
       </div>
 
@@ -205,8 +205,6 @@
       <h2 id="finishTitle" class="sheet-title"></h2>
       <p id="finishSummaryText" class="sheet-sub"></p>
       <div id="finishMissedList"></div>
-      <label class="field-label" for="finishNoteInput" id="finishNoteLabel"></label>
-      <input id="finishNoteInput" class="text-input" type="text" />
       <div class="sheet-footer">
         <button id="finishCancelBtn" class="btn pressable"></button>
         <button id="finishConfirmBtn" class="btn success pressable"></button>
@@ -269,6 +267,11 @@
       <p class="sheet-sub">Upload a CSV, map columns if needed, and import directly into your active route.</p>
       <input id="csvFileInput" type="file" accept=".csv,text/csv" class="text-input" />
       <div id="csvMappingArea" style="margin-top:10px;"></div>
+      <label class="field-label" for="csvImportMode" style="margin-top:10px;">Import Mode</label>
+      <select id="csvImportMode" class="select-input">
+        <option value="append">Append to existing clients</option>
+        <option value="replace">Replace existing clients (marks current active as Stopped)</option>
+      </select>
       <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--text-muted);">
         <input id="csvGeocodeCheck" type="checkbox" />
         <span>Batch geocode addresses via Géoplateforme (free, ~10 req/sec)</span>

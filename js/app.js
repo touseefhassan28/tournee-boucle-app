@@ -7,20 +7,19 @@ import {
   claimPendingInvites,
   createRouteRpc,
   fetchUserRoutes,
-  fetchRouteMembers,
-  inviteRouteMember,
-  removeRouteMember,
+  fetchCurrentProfile,
+  fetchRouteDelegations,
+  createRouteDelegation,
+  deleteRouteDelegation,
   syncRouteData,
   loadRouteCache,
   saveRouteCache,
   loadOfflineQueue,
   mutateOrQueue,
-  flushOfflineQueue,
   geocodeAddress,
   makeBuildingKey,
   normalizeStr,
   todayIso,
-  getMondayIso,
   formatMagazinesForDb,
   formatMagazinesToString,
 } from './db.js';
@@ -113,6 +112,85 @@ const I18N = {
     mairieNotice: (n, base) => `Mairie: ${n} instead of ${base}`,
     tourDoneAt: (hhmm) => `Finished at ${hhmm}`,
     allFilter: 'All',
+    notDelivered: 'Not Delivered',
+    undoNotDelivered: 'Undo Not Delivered',
+    recenter: '▲ Re-centre',
+    stopsTitle: 'Stops',
+    endOfRoute: (n) => `End of Route · ${n} stops`,
+    routeComplete: 'Route Complete',
+    durationWord: 'Duration',
+    completedWord: 'completed',
+    missedWord: 'missed',
+    tomorrowsPreview: "Tomorrow's Preview",
+    baseSchedule: 'Base schedule',
+    updatedPill: 'Updated',
+    resetBtn: 'Reset',
+    reopenBtn: 'Re-open',
+    totalWord: 'total',
+    offlineDirection: 'Offline Direction',
+    noGpsCoords: 'No GPS / coords',
+    noPubsScheduled: 'No publications scheduled.',
+    navProgress: (passed, total, km) => `${passed} of ${total} stops · ${km} km left`,
+    stopCounter: (idx, total, clients) => `Stop ${idx} / ${total}${clients > 1 ? ` · ${clients} clients` : ''}`,
+    clientsTotal: (n) => `${n} clients`,
+    stopWord: 'stop',
+    monMags: 'Monday Magazines',
+    thuMags: 'Thursday Magazines',
+    managePubs: 'Manage Publications',
+    addPub: '+ Add Publication',
+    editPubTitle: 'Edit Publication',
+    addPubTitle: 'Add Publication',
+    archiveBtn: 'Archive',
+    reactivateBtn: 'Reactivate',
+    archivedTag: 'Archived',
+    pubSaved: 'Publication saved',
+    pubUpdated: 'Publication updated',
+    substituteAccess: 'Substitute Access',
+    substituteSub: 'Grant date-bounded access to a substitute courier by email.',
+    subEmailLabel: 'Substitute Email',
+    startDateLabel: 'Start Date',
+    endDateLabel: 'End Date',
+    addSubBtn: 'Grant Access',
+    revokeBtn: 'Revoke',
+    noDelegations: 'No active or upcoming delegations.',
+    delegationAdded: (e) => `Substitute access granted to ${e}`,
+    delegationRevoked: 'Substitute access revoked',
+    ridingTitle: 'Navigation',
+    spokenArrivalsTitle: 'Spoken arrivals',
+    spokenArrivalsSub: 'Speak address & client name via speechSynthesis',
+    mapThemeLabel: 'Navigate Map Theme',
+    darkTheme: 'Dark',
+    libertyTheme: 'Liberty',
+    routeSetupAdmin: 'Route Setup & Admin',
+    forceFullSync: 'Force Full Sync',
+    signOut: 'Sign Out',
+    signedInAs: 'Signed in as',
+    offlineQueue: 'Offline queue',
+    closeBtn: 'Close',
+    noMatchingStops: 'No matching stops.',
+    magazinesFilter: 'Magazines',
+    notDeliveredFilter: (n) => `Not Delivered (${n})`,
+    openInMaps: 'Open in Maps ↗',
+    doorCodeLabel: 'Door Code',
+    noteLabel: 'Note',
+    subscriberIdLabel: 'Subscriber ID',
+    erScheduleLabel: 'ER Schedule',
+    leMondeLabel: 'Le Monde',
+    magazinesLabel: 'Magazines',
+    noExtraDetails: 'No extra details.',
+    noMagsAssigned: 'No magazines assigned.',
+    addMagBtn: '+ Add',
+    selectMag: 'Select magazine…',
+    saveBtn: 'Save',
+    nameLabel: 'Name',
+    typeLabel: 'Type',
+    colorLabel: 'Color',
+    defaultDaysLabel: 'Default Days',
+    dailyType: 'Daily',
+    magazineType: 'Magazine',
+    searchStopPlaceholder: 'Search stop...',
+    sessionReopened: 'Session re-opened',
+    timerReset: 'Timer reset',
   },
   fr: {
     daysShort: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
@@ -199,33 +277,133 @@ const I18N = {
     mairieNotice: (n, base) => `Mairie : ${n} au lieu de ${base}`,
     tourDoneAt: (hhmm) => `Terminée à ${hhmm}`,
     allFilter: 'Tous',
+    notDelivered: 'Non livré',
+    undoNotDelivered: 'Annuler non livré',
+    recenter: '▲ Recentrer',
+    stopsTitle: 'Arrêts',
+    endOfRoute: (n) => `Fin de tournée · ${n} arrêts`,
+    routeComplete: 'Tournée terminée',
+    durationWord: 'Durée',
+    completedWord: 'livrés',
+    missedWord: 'manqués',
+    tomorrowsPreview: 'Aperçu de demain',
+    baseSchedule: 'Planning habituel',
+    updatedPill: 'Mis à jour',
+    resetBtn: 'Réinitialiser',
+    reopenBtn: 'Rouvrir',
+    totalWord: 'total',
+    offlineDirection: 'Direction hors ligne',
+    noGpsCoords: 'Pas de GPS / coord.',
+    noPubsScheduled: 'Aucune parution prévue.',
+    navProgress: (passed, total, km) => `${passed} sur ${total} arrêts · ${km} km restants`,
+    stopCounter: (idx, total, clients) => `Arrêt ${idx} / ${total}${clients > 1 ? ` · ${clients} clients` : ''}`,
+    clientsTotal: (n) => `${n} clients`,
+    stopWord: 'arrêt',
+    monMags: 'Magazines Lundi',
+    thuMags: 'Magazines Jeudi',
+    managePubs: 'Gérer les parutions',
+    addPub: '+ Ajouter parution',
+    editPubTitle: 'Modifier la parution',
+    addPubTitle: 'Ajouter une parution',
+    archiveBtn: 'Archiver',
+    reactivateBtn: 'Réactiver',
+    archivedTag: 'Archivé',
+    pubSaved: 'Parution enregistrée',
+    pubUpdated: 'Parution mise à jour',
+    substituteAccess: 'Accès remplaçant',
+    substituteSub: 'Autorisez un porteur remplaçant par e-mail sur une période donnée.',
+    subEmailLabel: 'E-mail du remplaçant',
+    startDateLabel: 'Date de début',
+    endDateLabel: 'Date de fin',
+    addSubBtn: 'Accorder l’accès',
+    revokeBtn: 'Révoquer',
+    noDelegations: 'Aucune délégation active ou à venir.',
+    delegationAdded: (e) => `Accès accordé à ${e}`,
+    delegationRevoked: 'Accès remplaçant révoqué',
+    ridingTitle: 'Navigation',
+    spokenArrivalsTitle: 'Annonces vocales',
+    spokenArrivalsSub: 'Annonce l’adresse et le nom via synthèse vocale',
+    mapThemeLabel: 'Thème de la carte',
+    darkTheme: 'Sombre',
+    libertyTheme: 'Clair',
+    routeSetupAdmin: 'Configuration & Admin',
+    forceFullSync: 'Sync complète',
+    signOut: 'Déconnexion',
+    signedInAs: 'Connecté en tant que',
+    offlineQueue: 'File hors ligne',
+    closeBtn: 'Fermer',
+    noMatchingStops: 'Aucun arrêt correspondant.',
+    magazinesFilter: 'Magazines',
+    notDeliveredFilter: (n) => `Non livrés (${n})`,
+    openInMaps: 'Ouvrir dans Maps ↗',
+    doorCodeLabel: 'Code porte',
+    noteLabel: 'Note',
+    subscriberIdLabel: 'N° abonné',
+    erScheduleLabel: 'Jours ER',
+    leMondeLabel: 'Le Monde',
+    magazinesLabel: 'Magazines',
+    noExtraDetails: 'Aucun détail supplémentaire.',
+    noMagsAssigned: 'Aucun magazine assigné.',
+    addMagBtn: '+ Ajouter',
+    selectMag: 'Choisir un magazine…',
+    saveBtn: 'Enregistrer',
+    nameLabel: 'Nom',
+    typeLabel: 'Type',
+    colorLabel: 'Couleur',
+    defaultDaysLabel: 'Jours par défaut',
+    dailyType: 'Quotidien',
+    magazineType: 'Magazine',
+    searchStopPlaceholder: 'Chercher un arrêt...',
+    sessionReopened: 'Tournée rouverte',
+    timerReset: 'Chrono réinitialisé',
   },
 };
 
-const PUB_CATALOG = [
-  { key: 'er', label: "L'Est Républicain", cls: 'pub-er', color: '#22D3EE' },
-  { key: 'ici', label: 'ici Besançon', cls: 'pub-ici', color: '#FB923C' },
-  { key: 'monde', label: 'Le Monde', cls: 'pub-monde', color: '#EC4899' },
-  { key: 'Paris Match', label: 'Paris Match', cls: 'pub-pm', color: '#FF2D55', defaultMagDay: 'thu' },
-  { key: 'Elle', label: 'Elle', cls: 'pub-elle', color: '#E879F9', defaultMagDay: 'thu' },
-  { key: 'TV7', label: 'TV7', cls: 'pub-tv7', color: '#3B82F6', defaultMagDay: 'mon' },
-  { key: 'Télé Câble', label: 'Télé Câble', cls: 'pub-tele', color: '#FACC15', defaultMagDay: 'mon' },
-  { key: 'Maxi', label: 'Maxi', cls: 'pub-maxi', color: '#22C55E', defaultMagDay: 'mon' },
-  { key: 'Le Point', label: 'Le Point', cls: 'pub-point', color: '#A855F7', defaultMagDay: 'thu' },
-  { key: 'Marianne', label: 'Marianne', cls: 'pub-marianne', color: '#F43F5E', defaultMagDay: 'thu' },
-  { key: 'Art et Décoration', label: 'Art et Décoration', cls: 'pub-art', color: '#14B8A6', defaultMagDay: 'thu' },
-];
+const FALLBACK_PUB_COLOR = '#64748B';
 
-const DEFAULT_MAG_DAY_BY_LABEL = Object.fromEntries(
-  PUB_CATALOG.filter((p) => p.defaultMagDay).map((p) => [p.label, p.defaultMagDay])
-);
+function getAllPublications() {
+  return Array.isArray(state.publications) ? state.publications : [];
+}
 
-const PUB_COLOR_BY_CLS = Object.fromEntries(PUB_CATALOG.map((p) => [p.cls, p.color]));
+function getActivePublications() {
+  return getAllPublications().filter((p) => p.active !== false);
+}
 
-function getPubColor(clsOrName) {
-  if (PUB_COLOR_BY_CLS[clsOrName]) return PUB_COLOR_BY_CLS[clsOrName];
-  const cls = getPubClass(clsOrName);
-  return PUB_COLOR_BY_CLS[cls] || '#64748B';
+function getActiveMagPublications() {
+  return getActivePublications().filter((p) => p.type === 'magazine');
+}
+
+function findPublicationByName(name) {
+  const k = normalizeStr(name);
+  if (!k) return null;
+  const pubs = getAllPublications();
+  // Exact normalized match first
+  const exact = pubs.find((p) => normalizeStr(p.name) === k);
+  if (exact) return exact;
+  // Common press abbreviations / spacing aliases
+  const compact = k.replace(/\s+/g, '');
+  return (
+    pubs.find((p) => {
+      const pn = normalizeStr(p.name);
+      if (pn.replace(/\s+/g, '') === compact) return true;
+      if (k === 'er' && pn.includes('est republicain')) return true;
+      if (k === 'ici' && pn.includes('ici')) return true;
+      if (k === 'monde' && pn.includes('monde')) return true;
+      if (k === 'point' && pn.includes('le point')) return true;
+      return false;
+    }) || null
+  );
+}
+
+function getPubColor(nameOrKey) {
+  const pub = findPublicationByName(nameOrKey);
+  return (pub && pub.color) || FALLBACK_PUB_COLOR;
+}
+
+function getDefaultMagDayForName(name) {
+  const pub = findPublicationByName(name);
+  if (!pub || !pub.default_days) return '';
+  return String(pub.default_days).trim();
 }
 
 const LS = {
@@ -267,21 +445,24 @@ function loadJson(key, fallback) {
 const state = {
   session: null,
   user: null,
+  dbProfile: null,
   initError: null,
   routes: [],
   activeRouteId: localStorage.getItem(LS.ACTIVE_ROUTE) || null,
   activeRoute: null,
-  routeMembers: [],
+  activeDepot: null,
+  publications: [],
+  delegations: [],
   clients: [],
   messages: [],
   magBatches: [],
   deliveryLogs: [],
   routeSession: null,
-  lastSyncedHHMM: '',
+  lastSyncedAtIso: '',
   activeTab: 'home',
   lang: localStorage.getItem(LS.LANG) || 'en',
   profile: loadJson(LS.PROFILE, { name: '', photo: '' }),
-  riding: loadJson(LS.RIDING, { mapTurnsWithMe: false, spokenArrivals: false, autoAdvance: true }),
+  riding: loadJson(LS.RIDING, { spokenArrivals: false }),
   selectedDay: getTodayIndex(),
   lastDateIso: todayIso(),
   showDoneMissedList: false,
@@ -298,6 +479,8 @@ const state = {
   stopsDrawerSearch: '',
   modalClient: null,
   editingClientId: null,
+  editingMags: [],
+  editingPubId: null,
   selectedReason: '',
   placeClientId: null,
   csvParsed: null,
@@ -324,8 +507,64 @@ function isSafeDataImage(src) {
   return typeof src === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(src);
 }
 
-function formatHHMM(date) {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+function formatTimeLocalized(dateInput) {
+  if (!dateInput) return '';
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '';
+  try {
+    if (state.lang === 'fr') {
+      return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+    }
+    return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+  } catch {
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+}
+
+function formatShortDateLocalized(dateInput) {
+  if (!dateInput) return '';
+  const raw = String(dateInput).trim();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T12:00:00`) : new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  try {
+    if (state.lang === 'fr') {
+      return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(d);
+    }
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(d);
+  } catch {
+    return raw;
+  }
+}
+
+function getDisplayUserName() {
+  const fromDb = state.dbProfile && state.dbProfile.full_name && state.dbProfile.full_name.trim();
+  if (fromDb) return fromDb;
+  const fromLocal = state.profile && state.profile.name && state.profile.name.trim();
+  if (fromLocal) return fromLocal;
+  const email = (state.user && state.user.email) || '';
+  return email ? email.split('@')[0] : '';
+}
+
+function getActiveLocationContext() {
+  const r = state.activeRoute || {};
+  const d = state.activeDepot || {};
+  return {
+    city: (r.default_city || d.city || '').trim(),
+    postalCode: (r.default_postal_code || d.default_postal_code || '').trim(),
+    country: (d.country || 'France').trim(),
+  };
+}
+
+function getDepotNavSettings() {
+  const ds = (state.activeDepot && state.activeDepot.settings) || {};
+  return {
+    mapTurnsWithMe: ds.map_turns_enabled !== false,
+    autoAdvance: ds.auto_advance_enabled !== false,
+    autoAdvanceRadiusM: Number(ds.auto_advance_radius_m) || 38,
+    offRouteRefetchM: Number(ds.off_route_refetch_m) || 45,
+    spokenArrivals: Boolean(state.riding.spokenArrivals),
+    lang: state.lang,
+  };
 }
 
 function formatDuration(ms) {
@@ -350,6 +589,9 @@ function persistCurrentCache() {
   saveRouteCache(state.activeRouteId, {
     ...prev,
     route: state.activeRoute,
+    depot: state.activeDepot,
+    publications: state.publications,
+    delegations: state.delegations,
     clients: state.clients,
     messages: state.messages,
     magBatches: state.magBatches,
@@ -452,32 +694,12 @@ function getClientMagArray(client) {
 }
 
 function canonicalPubLabel(name) {
-  const k = normalizeStr(name);
-  if (k.includes('telecable') || k.includes('tele cable')) return 'Télé Câble';
-  if (k.includes('paris match')) return 'Paris Match';
-  if (k === 'elle') return 'Elle';
-  if (k.includes('tv7')) return 'TV7';
-  if (k.includes('maxi')) return 'Maxi';
-  if (k.includes('le point') || k === 'point') return 'Le Point';
-  if (k.includes('marianne')) return 'Marianne';
-  if (k.includes('art')) return 'Art et Décoration';
-  return name;
+  const pub = findPublicationByName(name);
+  return pub ? pub.name : String(name || '').trim();
 }
 
 function getPubClass(name) {
-  const k = normalizeStr(name);
-  if (k.includes('ici') || k.includes('vesoul') || k.includes('france bleu')) return 'pub-ici';
-  if (k.includes('est republicain') || k === 'er') return 'pub-er';
-  if (k.includes('monde')) return 'pub-monde';
-  if (k.includes('paris match')) return 'pub-pm';
-  if (k === 'elle') return 'pub-elle';
-  if (k.includes('tv7')) return 'pub-tv7';
-  if (k.includes('telecable') || k.includes('tele cable')) return 'pub-tele';
-  if (k.includes('maxi')) return 'pub-maxi';
-  if (k.includes('le point') || k === 'point') return 'pub-point';
-  if (k.includes('marianne')) return 'pub-marianne';
-  if (k.includes('art')) return 'pub-art';
-  return 'pub-other';
+  return 'pub-dynamic';
 }
 
 function isErActiveOnDay(client, dayIdx) {
@@ -529,10 +751,12 @@ function getMagItemDays(mag, client) {
   const clientTokens = parseMagDayTokens(client && client.mag_day);
   if (clientTokens.length === 1) return clientTokens;
 
-  const label = canonicalPubLabel(mag && mag.name);
-  const defDay = DEFAULT_MAG_DAY_BY_LABEL[label];
-  if (defDay && (!clientTokens.length || clientTokens.includes(defDay))) {
-    return [defDay];
+  const defRaw = getDefaultMagDayForName(mag && mag.name);
+  const defTokens = parseMagDayTokens(defRaw);
+  if (defTokens.length) {
+    if (!clientTokens.length) return defTokens;
+    const matched = defTokens.filter((d) => clientTokens.includes(d));
+    if (matched.length) return matched;
   }
   return clientTokens;
 }
@@ -595,8 +819,8 @@ function clientMatchesPubFilter(client, pubKey, dayIdx) {
 
 function renderPubPillHtml(label, qty, cls) {
   const multi = Number(qty) >= 2 ? 'multi' : '';
-  const color = getPubColor(cls || label);
-  return `<span class="pub-pill ${cls}" style="--pub-c:${color};"><span class="pub-dot"></span><span>${escapeHtml(label)}</span><span class="pub-qty ${multi}">${qty}</span></span>`;
+  const color = getPubColor(label);
+  return `<span class="pub-pill ${cls || ''}" style="--pub-c:${color};"><span class="pub-dot"></span><span>${escapeHtml(label)}</span><span class="pub-qty ${multi}">${qty}</span></span>`;
 }
 
 /* ============================================================================
@@ -638,7 +862,7 @@ const navCtrl = new NavigateController({
   getGroups: () => groupClientsByBuilding(getClientsForDay(getTodayIndex())),
   getClientStatus: (id) => getClientTodayStatus(id),
   hasMagToday: (c) => isMagActiveOnDay(c, getTodayIndex(), null),
-  getSettings: () => state.riding,
+  getSettings: () => getDepotNavSettings(),
   onSelectIndex: (idx) => {
     state.navActiveIdx = idx;
     saveTodayNavIdx(idx);
@@ -702,7 +926,7 @@ async function geocodeMissingBuildings() {
     for (let i = 0; i < missing.length; i++) {
       if (!navigator.onLine) break;
       const g = missing[i];
-      const geo = await geocodeAddress(g.number, g.street);
+      const geo = await geocodeAddress(g.number, g.street, getActiveLocationContext());
       if (geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lng)) {
         const ids = g.clients.map((c) => c.id);
         state.clients.forEach((c) => {
@@ -803,13 +1027,47 @@ function computeBagRows(clients, dayIdx = getTodayIndex()) {
     });
   });
 
-  return PUB_CATALOG.filter((p) => p.key !== 'ici' || totals.ici > 0).map((item) => ({
-    key: item.key,
-    label: item.label,
-    cls: item.cls,
-    color: item.color,
-    qty: totals[item.key] || 0,
-  }));
+  const rows = [];
+  const seenKeys = new Set();
+  const pubs = getAllPublications();
+
+  // Map DB publications in configured sort_order
+  pubs.forEach((pub) => {
+    const pn = normalizeStr(pub.name);
+    let key = pub.name;
+    if (pub.type === 'daily') {
+      if (pn.includes('est republicain')) key = 'er';
+      else if (pn.includes('ici')) key = 'ici';
+      else if (pn.includes('monde')) key = 'monde';
+    }
+    if (key === 'ici' && !(totals.ici > 0)) return;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    rows.push({
+      key,
+      label: pub.name,
+      cls: 'pub-dynamic',
+      color: pub.color || FALLBACK_PUB_COLOR,
+      qty: totals[key] || 0,
+    });
+  });
+
+  // Include any publication counts not yet in DB publications (e.g., offline before first sync)
+  Object.entries(totals).forEach(([key, qty]) => {
+    if (!qty || seenKeys.has(key)) return;
+    seenKeys.add(key);
+    const label =
+      key === 'er' ? "L'Est Républicain" : key === 'ici' ? 'ici Besançon' : key === 'monde' ? 'Le Monde' : key;
+    rows.push({
+      key,
+      label,
+      cls: 'pub-dynamic',
+      color: getPubColor(label),
+      qty,
+    });
+  });
+
+  return rows;
 }
 
 function getDayPublicationFilters(dayIdx) {
@@ -822,7 +1080,8 @@ function formatAddress(c) {
 }
 
 function buildMapsUrl(c) {
-  const q = encodeURIComponent(`${formatAddress(c)} Besancon France`);
+  const loc = getActiveLocationContext();
+  const q = encodeURIComponent([formatAddress(c), loc.postalCode, loc.city, loc.country].filter(Boolean).join(' '));
   return isIOS ? `maps://?q=${q}` : `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 
@@ -850,12 +1109,15 @@ async function loadActiveRoute(forceFull = false, silent = false) {
   const cached = loadRouteCache(state.activeRouteId);
   if (cached && !forceFull) {
     state.activeRoute = cached.route || state.activeRoute;
+    state.activeDepot = cached.depot || state.activeDepot;
+    state.publications = cached.publications || state.publications;
+    state.delegations = cached.delegations || state.delegations;
     state.clients = cached.clients || [];
     state.messages = cached.messages || [];
     state.magBatches = cached.magBatches || [];
     state.deliveryLogs = cached.deliveryLogs || [];
     state.routeSession = cached.session || null;
-    if (cached.last_synced_at) state.lastSyncedHHMM = formatHHMM(new Date(cached.last_synced_at));
+    if (cached.last_synced_at) state.lastSyncedAtIso = cached.last_synced_at;
     render(false);
   }
 
@@ -865,15 +1127,15 @@ async function loadActiveRoute(forceFull = false, silent = false) {
   try {
     const res = await syncRouteData(state.activeRouteId, { forceFull });
     state.activeRoute = res.route;
+    state.activeDepot = res.depot || state.activeDepot;
+    state.publications = res.publications || state.publications;
+    state.delegations = res.delegations || [];
     state.clients = res.clients;
     state.messages = res.messages;
     state.magBatches = res.magBatches;
     state.deliveryLogs = res.deliveryLogs;
     state.routeSession = res.session;
-    state.lastSyncedHHMM = formatHHMM(new Date(res.last_synced_at));
-    try {
-      state.routeMembers = await fetchRouteMembers(state.activeRouteId);
-    } catch {}
+    state.lastSyncedAtIso = res.last_synced_at || new Date().toISOString();
     if (!silent) showToast(t().synced);
   } catch (err) {
     console.warn('Sync error:', err);
@@ -888,11 +1150,18 @@ async function onSignedIn(session) {
   state.session = session;
   state.user = session.user;
   state.initError = null;
-  if (!state.profile.name && session.user.email) {
-    state.profile.name = session.user.email.split('@')[0];
-  }
   try {
-    await claimPendingInvites();
+    const [dbProf] = await Promise.all([fetchCurrentProfile(session.user.id), claimPendingInvites()]);
+    if (dbProf) {
+      state.dbProfile = dbProf;
+      if (dbProf.full_name && dbProf.full_name.trim()) {
+        state.profile.name = dbProf.full_name.trim();
+        saveProfile();
+      }
+    } else if (!state.profile.name && session.user.email) {
+      state.profile.name = session.user.email.split('@')[0];
+    }
+
     state.routes = await fetchUserRoutes();
 
     if (state.routes.length) {
@@ -1004,7 +1273,14 @@ function renderNavAndHeader() {
   } else {
     switcher.style.display = 'none';
     titleEl.style.display = 'inline';
-    titleEl.textContent = (state.activeRoute && state.activeRoute.name) || 'Tournée Boucle';
+    titleEl.textContent = (state.activeRoute && state.activeRoute.name) || 'MaTournée';
+  }
+
+  const userNameEl = document.getElementById('headerUserName');
+  if (userNameEl) {
+    const displayName = getDisplayUserName();
+    userNameEl.textContent = displayName;
+    userNameEl.style.display = displayName ? 'block' : 'none';
   }
 
   document.getElementById('navLabelHome').textContent = t().nav.home;
@@ -1195,12 +1471,12 @@ function getTomorrowIso() {
 function renderBagListHtml(bagRows) {
   const nonZero = bagRows.filter((r) => r.qty > 0);
   if (!nonZero.length) {
-    return `<div style="font-size:13px;color:var(--text-muted);padding:6px 2px;">No publications scheduled.</div>`;
+    return `<div style="font-size:13px;color:var(--text-muted);padding:6px 2px;">${escapeHtml(t().noPubsScheduled)}</div>`;
   }
   return nonZero
     .map(
       (r) => `
-        <div class="bag-row ${r.cls}" style="--pub-c:${getPubColor(r.cls || r.label)};">
+        <div class="bag-row ${r.cls || ''}" style="--pub-c:${r.color || getPubColor(r.label)};">
           <span class="bag-left">
             <span class="bag-dot"></span>
             <span class="bag-name">${escapeHtml(r.label)}</span>
@@ -1217,6 +1493,7 @@ function renderHomeView(animate) {
   const todayIdx = getTodayIndex();
   const cls = animate ? 'stagger-card' : '';
   const sess = state.routeSession;
+  const lastSyncStr = state.lastSyncedAtIso ? formatTimeLocalized(state.lastSyncedAtIso) : '';
   const unreadCount = getUnreadMessagesCount();
   const unreadBannerHtml =
     unreadCount > 0
@@ -1227,7 +1504,7 @@ function renderHomeView(animate) {
       : '';
 
   if (sess && sess.finished_at) {
-    const finHHMM = formatHHMM(new Date(sess.finished_at));
+    const finTime = formatTimeLocalized(sess.finished_at);
     const durMs = sess.started_at ? Math.max(0, new Date(sess.finished_at).getTime() - new Date(sess.started_at).getTime()) : 0;
     const durStr = formatDuration(durMs);
     const missedLogs = getMissedClientsToday();
@@ -1259,38 +1536,38 @@ function renderHomeView(animate) {
         ${unreadBannerHtml}
         <section class="dash-card dash-completed ${cls}">
           <div class="dash-card-head">
-            <span class="dash-card-title">${escapeHtml(t().daysFull[todayIdx])}</span>
-            <button id="reopenSessionBtn" class="reopen-btn pressable" type="button">Re-open</button>
+            <span class="dash-card-title">${escapeHtml(t().daysFull[todayIdx])} · ${escapeHtml(formatShortDateLocalized(todayIso()))}</span>
+            <button id="reopenSessionBtn" class="reopen-btn pressable" type="button">${escapeHtml(t().reopenBtn)}</button>
           </div>
           <div class="completed-badge-row">
             <div class="completed-check">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
             <div>
-              <div class="completed-title">Route Complete</div>
-              <div class="completed-sub">${escapeHtml(t().tourDoneAt(finHHMM))} · Duration ${durStr}</div>
+              <div class="completed-title">${escapeHtml(t().routeComplete)}</div>
+              <div class="completed-sub">${escapeHtml(t().tourDoneAt(finTime))} · ${escapeHtml(t().durationWord)} ${durStr}</div>
             </div>
           </div>
           <div class="done-stats-row">
-            <span class="done-stat-pill">${completedCount} completed</span>
+            <span class="done-stat-pill">${completedCount} ${escapeHtml(t().completedWord)}</span>
             <button id="toggleDoneMissedBtn" class="done-stat-pill ${missedCount > 0 ? 'has-missed pressable' : ''}" type="button" ${missedCount === 0 ? 'disabled' : ''}>
-              ${missedCount} missed${missedCount > 0 ? ' ▾' : ''}
+              ${missedCount} ${escapeHtml(t().missedWord)}${missedCount > 0 ? ' ▾' : ''}
             </button>
           </div>
           ${missedInlineHtml}
-          <div class="last-synced">${escapeHtml(t().lastSynced(state.lastSyncedHHMM))}</div>
+          <div class="last-synced">${escapeHtml(t().lastSynced(lastSyncStr))}</div>
         </section>
 
         <section class="dash-card ${cls}" style="${animate ? 'animation-delay:45ms' : ''}">
           <div class="dash-card-head">
-            <span class="dash-card-title">Tomorrow's Preview</span>
-            <span class="preview-status-pill ${hasTomorrowDispatch ? 'updated' : 'base'}">${hasTomorrowDispatch ? 'Updated' : 'Base schedule'}</span>
+            <span class="dash-card-title">${escapeHtml(t().tomorrowsPreview)}</span>
+            <span class="preview-status-pill ${hasTomorrowDispatch ? 'updated' : 'base'}">${escapeHtml(hasTomorrowDispatch ? t().updatedPill : t().baseSchedule)}</span>
           </div>
-          <div class="hero-day" style="font-size:21px;margin-bottom:4px;">${escapeHtml(t().daysFull[tomorrowIdx])}</div>
+          <div class="hero-day" style="font-size:21px;margin-bottom:4px;">${escapeHtml(t().daysFull[tomorrowIdx])} · ${escapeHtml(formatShortDateLocalized(tomorrowIsoStr))}</div>
           <div class="hero-stats" style="margin-bottom:10px;">
             <span>${escapeHtml(t().stopsCount(tomorrowClients.length))}</span>
             <span>·</span>
-            <span>${tomorrowBagTotal} total</span>
+            <span>${tomorrowBagTotal} ${escapeHtml(t().totalWord)}</span>
             ${newCount > 0 ? `<span>·</span><span style="color:#86EFAC;font-weight:700;">${escapeHtml(t().newClientsAlert(newCount))}</span>` : ''}
           </div>
           <div class="bag-list">
@@ -1329,12 +1606,12 @@ function renderHomeView(animate) {
             isRunning
               ? `<span class="timer-controls">
                    <span class="timer-pill"><span>●</span><span id="liveRouteTimer">${elapsedStr}</span></span>
-                   <button id="resetTimerBtn" class="reset-timer-btn pressable" type="button">Reset</button>
+                   <button id="resetTimerBtn" class="reset-timer-btn pressable" type="button">${escapeHtml(t().resetBtn)}</button>
                  </span>`
               : `<span class="timer-pill idle">00:00:00</span>`
           }
         </div>
-        <div class="hero-day">${escapeHtml(t().daysFull[todayIdx])}</div>
+        <div class="hero-day">${escapeHtml(t().daysFull[todayIdx])} · ${escapeHtml(formatShortDateLocalized(todayIso()))}</div>
         <div class="hero-stats">
           <span>${escapeHtml(t().stopsCount(totalStops))}</span>
           <span>·</span>
@@ -1348,13 +1625,13 @@ function renderHomeView(animate) {
           <span>${escapeHtml(isRunning ? t().resumeRouteBtn : t().startRouteBtn)}</span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
         </button>
-        <div class="last-synced">${escapeHtml(t().lastSynced(state.lastSyncedHHMM))}</div>
+        <div class="last-synced">${escapeHtml(t().lastSynced(lastSyncStr))}</div>
       </section>
 
       <section class="dash-card ${cls}" style="${animate ? 'animation-delay:45ms' : ''}">
         <div class="dash-card-head">
           <span class="dash-card-title">${escapeHtml(t().morningBagCount)}</span>
-          <span class="dash-card-meta">${bagTotal} total</span>
+          <span class="dash-card-meta">${bagTotal} ${escapeHtml(t().totalWord)}</span>
         </div>
         ${
           mairieCount !== null && mairieCount !== baseline
@@ -1406,7 +1683,7 @@ function renderNavigateShell() {
         <div id="navTurnBanner" style="display:none;"></div>
       </div>
       <div id="navOfflineCompass" class="offline-compass" style="display:none;"></div>
-      <button id="navRecenterBtn" class="map-recenter-pill pressable" type="button" style="display:none;" aria-label="Re-centre map">▲ Re-centre</button>
+      <button id="navRecenterBtn" class="map-recenter-pill pressable" type="button" style="display:none;" aria-label="${escapeHtml(t().recenter)}">${escapeHtml(t().recenter)}</button>
       <div id="navBottomCarousel" class="nav-bottom-carousel"></div>
     </div>
   `;
@@ -1427,13 +1704,14 @@ function renderNavHudOnly() {
   const remainingKm = computeRouteDistanceKm(groups.slice(Math.min(state.navActiveIdx, groups.length)));
 
   bar.innerHTML = `
-    <span>${passedStops} of ${todayClients.length} stops · ${remainingKm} km left</span>
-    <button id="navStopsDrawerBtn" class="nav-stops-icon-btn pressable" type="button" aria-label="Stops list" title="Stops">
+    <span>${escapeHtml(t().navProgress(passedStops, todayClients.length, remainingKm))}</span>
+    <button id="navStopsDrawerBtn" class="nav-stops-icon-btn pressable" type="button" aria-label="${escapeHtml(t().stopsTitle)}" title="${escapeHtml(t().stopsTitle)}">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
     </button>
   `;
 
   if (recenterBtn) {
+    recenterBtn.textContent = t().recenter;
     recenterBtn.style.display = state.navHud.showRecenter ? 'inline-flex' : 'none';
   }
 
@@ -1451,7 +1729,7 @@ function renderNavHudOnly() {
         </span>
         <span class="turn-eta">
           <span class="turn-eta-min">${turn.etaMinutes} min</span>
-          <span class="turn-eta-stop">stop ${state.navActiveIdx + 1}</span>
+          <span class="turn-eta-stop">${escapeHtml(t().stopWord)} ${state.navActiveIdx + 1}</span>
         </span>
       `;
     } else {
@@ -1463,13 +1741,13 @@ function renderNavHudOnly() {
   if (compass) {
     if (state.navHud.mapUnavailable) {
       compass.style.display = 'flex';
-      const distTxt = state.navHud.distanceMeters != null ? `${state.navHud.distanceMeters} m` : 'No GPS / coords';
+      const distTxt = state.navHud.distanceMeters != null ? `${state.navHud.distanceMeters} m` : t().noGpsCoords;
       compass.innerHTML = `
         <div class="compass-arrow" style="transform:rotate(${state.navHud.bearing}deg);">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4 7-19z"/></svg>
         </div>
         <div>
-          <div style="font-size:13px;font-weight:800;">Offline Direction</div>
+          <div style="font-size:13px;font-weight:800;">${escapeHtml(t().offlineDirection)}</div>
           <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(distTxt)}</div>
         </div>
       `;
@@ -1510,15 +1788,15 @@ function renderFinishRouteCardHtml(totalGroups, isCurrent) {
   return `
     <div class="bldg-card finish-route-card" ${isCurrent ? 'id="activeBldgCard"' : ''}>
       <div class="bldg-nav-row">
-        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navPrevBldgBtn"' : ''} type="button" aria-label="Previous stop" ${totalGroups === 0 ? 'disabled' : ''}>‹</button>
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navPrevBldgBtn"' : ''} type="button" aria-label="Previous" ${totalGroups === 0 ? 'disabled' : ''}>‹</button>
         <button class="bldg-stop-trigger pressable" ${isCurrent ? 'id="navStopCounterBtn"' : ''} type="button">
-          End of Route · ${totalGroups} stops
+          ${escapeHtml(t().endOfRoute(totalGroups))}
         </button>
-        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navNextBldgBtn"' : ''} type="button" aria-label="Next stop" disabled>›</button>
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navNextBldgBtn"' : ''} type="button" aria-label="Next" disabled>›</button>
       </div>
       <div class="finish-route-body">
         <div class="finish-route-title">${escapeHtml(t().finishRoute)}</div>
-        <div class="finish-route-sub">${todayClients.length} clients · ${escapeHtml(t().missedTodayMeta(missedCount))}</div>
+        <div class="finish-route-sub">${escapeHtml(t().clientsTotal(todayClients.length))} · ${escapeHtml(t().missedTodayMeta(missedCount))}</div>
         <button class="bldg-finish-btn pressable" ${isCurrent ? 'id="navFinishRouteBtn"' : ''} type="button">${escapeHtml(t().finishRoute)}</button>
       </div>
     </div>
@@ -1539,11 +1817,11 @@ function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
   return `
     <div class="bldg-card ${variant} ${multiCls}" ${isCurrent ? 'id="activeBldgCard"' : ''}>
       <div class="bldg-nav-row">
-        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navPrevBldgBtn"' : ''} type="button" aria-label="Previous stop" ${idx === 0 ? 'disabled' : ''}>‹</button>
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navPrevBldgBtn"' : ''} type="button" aria-label="Previous" ${idx === 0 ? 'disabled' : ''}>‹</button>
         <button class="bldg-stop-trigger pressable" ${isCurrent ? 'id="navStopCounterBtn"' : ''} type="button">
-          Stop ${idx + 1} / ${totalGroups}${g.clients.length > 1 ? ` · ${g.clients.length} clients` : ''}
+          ${escapeHtml(t().stopCounter(idx + 1, totalGroups, g.clients.length))}
         </button>
-        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navNextBldgBtn"' : ''} type="button" aria-label="Next stop" ${idx >= totalGroups ? 'disabled' : ''}>›</button>
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navNextBldgBtn"' : ''} type="button" aria-label="Next" ${idx >= totalGroups ? 'disabled' : ''}>›</button>
       </div>
       <div class="card-street-row">
         ${g.number ? `<span class="house-badge">${escapeHtml(g.number)}</span>` : ''}
@@ -1565,17 +1843,17 @@ function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
                   <span class="client-icon">${isBiz ? buildingSvg : personSvg}</span>
                   <span class="client-name">${escapeHtml(c.name || '—')}</span>
                 </span>
-                ${st === 'missed' ? `<span class="missed-inline-pill">${escapeHtml((log && log.reason) || 'Not Delivered')}</span>` : ''}
+                ${st === 'missed' ? `<span class="missed-inline-pill">${escapeHtml((log && log.reason) || t().notDelivered)}</span>` : ''}
                 ${c.note ? `<span class="inline-note-pill">${escapeHtml(c.note)}</span>` : ''}
               </div>
               <div class="pills-row">${pills.map((p) => renderPubPillHtml(p.label, p.qty, p.cls)).join('')}</div>
               <div class="bldg-client-actions">
                 ${
                   st === 'missed'
-                    ? `<button class="bldg-action-btn pressable" data-nav-unmiss="${escapeHtml(c.id)}" type="button">Undo Not Delivered</button>`
-                    : `<button class="bldg-action-btn missed pressable" data-nav-missed="${escapeHtml(c.id)}" type="button">Not Delivered</button>`
+                    ? `<button class="bldg-action-btn pressable" data-nav-unmiss="${escapeHtml(c.id)}" type="button">${escapeHtml(t().undoNotDelivered)}</button>`
+                    : `<button class="bldg-action-btn missed pressable" data-nav-missed="${escapeHtml(c.id)}" type="button">${escapeHtml(t().notDelivered)}</button>`
                 }
-                <a class="bldg-maps-btn pressable" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" aria-label="Directions in Google Maps" title="Google Maps">${mapsSvg}</a>
+                <a class="bldg-maps-btn pressable" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" aria-label="Google Maps" title="Google Maps">${mapsSvg}</a>
               </div>
             </div>
           `;
@@ -1767,20 +2045,20 @@ function renderClientCardHtml(client, isNewSection, staggerIdx) {
   const keySvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5L19 11"/></svg>`;
 
   const detailRows = [];
-  if (doorCode) detailRows.push(`<div><span>Door Code</span><strong>${escapeHtml(doorCode)}</strong></div>`);
-  if (client.note) detailRows.push(`<div><span>Note</span><strong>${escapeHtml(client.note)}</strong></div>`);
-  if (client.subscriber_id) detailRows.push(`<div><span>Subscriber ID</span><strong>${escapeHtml(client.subscriber_id)}</strong></div>`);
-  if (Number(client.er_qty) > 0) detailRows.push(`<div><span>ER Schedule</span><strong>${escapeHtml(formatDaysReadable(client.days))}</strong></div>`);
-  if (Number(client.monde_qty) > 0) detailRows.push(`<div><span>Le Monde</span><strong>${escapeHtml(formatDaysReadable(client.monde_days || client.days))}</strong></div>`);
+  if (doorCode) detailRows.push(`<div><span>${escapeHtml(t().doorCodeLabel)}</span><strong>${escapeHtml(doorCode)}</strong></div>`);
+  if (client.note) detailRows.push(`<div><span>${escapeHtml(t().noteLabel)}</span><strong>${escapeHtml(client.note)}</strong></div>`);
+  if (client.subscriber_id) detailRows.push(`<div><span>${escapeHtml(t().subscriberIdLabel)}</span><strong>${escapeHtml(client.subscriber_id)}</strong></div>`);
+  if (Number(client.er_qty) > 0) detailRows.push(`<div><span>${escapeHtml(t().erScheduleLabel)}</span><strong>${escapeHtml(formatDaysReadable(client.days))}</strong></div>`);
+  if (Number(client.monde_qty) > 0) detailRows.push(`<div><span>${escapeHtml(t().leMondeLabel)}</span><strong>${escapeHtml(formatDaysReadable(client.monde_days || client.days))}</strong></div>`);
   const allMagsStr = formatMagazinesToString(client.magazines);
   if (allMagsStr) {
-    detailRows.push(`<div><span>Magazines</span><strong>${escapeHtml(allMagsStr)}${client.mag_day ? ` (${escapeHtml(client.mag_day)})` : ''}</strong></div>`);
+    detailRows.push(`<div><span>${escapeHtml(t().magazinesLabel)}</span><strong>${escapeHtml(allMagsStr)}${client.mag_day ? ` (${escapeHtml(client.mag_day)})` : ''}</strong></div>`);
   }
 
   const expandedHtml = isExpanded
     ? `<div class="client-inline-details">
-        ${detailRows.length ? detailRows.join('') : '<div class="detail-empty">No extra details.</div>'}
-        ${client.street || client.number ? `<a class="inline-maps-link pressable" href="${buildMapsUrl(client)}" target="_blank" rel="noopener noreferrer">Open in Maps ↗</a>` : ''}
+        ${detailRows.length ? detailRows.join('') : `<div class="detail-empty">${escapeHtml(t().noExtraDetails)}</div>`}
+        ${client.street || client.number ? `<a class="inline-maps-link pressable" href="${buildMapsUrl(client)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t().openInMaps)}</a>` : ''}
       </div>`
     : '';
 
@@ -1829,6 +2107,7 @@ function getLocalizedDayShort(enShort) {
 
 function renderMagsView() {
   const todayShortLabel = t().daysShort[getTodayIndex()];
+  const pubs = getAllPublications();
   return `
     <div class="section-head" style="margin-top:2px;">
       <span>${escapeHtml(t().magsTitle)}</span>
@@ -1841,7 +2120,7 @@ function renderMagsView() {
         state.magBatches.length
           ? state.magBatches
               .map((b) => {
-                const title = b.batch_type === 'thu' ? 'Thursday Magazines' : 'Monday Magazines';
+                const title = b.batch_type === 'thu' ? t().thuMags : t().monMags;
                 const count = state.clients.filter(
                   (c) => c.status === 'active' && isMagActiveOnDay(c, getTodayIndex(), b.batch_type)
                 ).length;
@@ -1872,7 +2151,7 @@ function renderMagsView() {
                         <div class="wallet-title">${escapeHtml(title)}</div>
                         <span class="wallet-status ${statusCls}">${escapeHtml(statusText)}</span>
                       </div>
-                      <div class="wallet-sub">${escapeHtml(t().batchClients(count))} · ${escapeHtml(b.week_start)}${b.delivered_date ? ' · ' + escapeHtml(b.delivered_date) : ''}</div>
+                      <div class="wallet-sub">${escapeHtml(t().batchClients(count))} · ${escapeHtml(formatShortDateLocalized(b.week_start))}${b.delivered_date ? ' · ' + escapeHtml(formatShortDateLocalized(b.delivered_date)) : ''}</div>
                       <div class="wallet-actions">
                         <button class="wallet-btn pressable" data-view-batch="${escapeHtml(b.batch_type)}">${escapeHtml(t().viewClients)}</button>
                         ${!isDone ? `<button class="wallet-btn primary pressable" data-deliver-batch="${escapeHtml(b.batch_type)}" data-week="${escapeHtml(b.week_start)}">${escapeHtml(t().markDelivered)}</button>` : ''}
@@ -1884,6 +2163,33 @@ function renderMagsView() {
               .join('')
           : `<div class="empty-state">${escapeHtml(t().allMagsDelivered)}</div>`
       }
+    </div>
+
+    <div class="section-head" style="margin-top:20px;">
+      <span>${escapeHtml(t().managePubs)}</span>
+      <button id="addPubBtn" class="small-btn pressable" type="button">${escapeHtml(t().addPub)}</button>
+    </div>
+    <div class="pub-manage-list">
+      ${pubs
+        .map((p) => {
+          const isArchived = p.active === false;
+          return `
+            <div class="pub-manage-row ${isArchived ? 'archived' : ''}">
+              <div class="pub-manage-left">
+                <span class="bag-dot" style="background:${escapeHtml(p.color || FALLBACK_PUB_COLOR)};"></span>
+                <div style="min-width:0;">
+                  <div style="font-size:14px;font-weight:700;">${escapeHtml(p.name)}</div>
+                  <div class="pub-manage-meta">${escapeHtml(p.type === 'daily' ? t().dailyType : t().magazineType)} · ${escapeHtml(p.default_days || '—')}${isArchived ? ` · ${escapeHtml(t().archivedTag)}` : ''}</div>
+                </div>
+              </div>
+              <div class="pub-manage-actions">
+                <button class="small-btn pressable" data-edit-pub="${escapeHtml(p.id)}" type="button">${state.lang === 'fr' ? 'Modifier' : 'Edit'}</button>
+                <button class="small-btn ${isArchived ? 'success-outline' : 'danger-outline'} pressable" data-toggle-pub="${escapeHtml(p.id)}" type="button">${escapeHtml(isArchived ? t().reactivateBtn : t().archiveBtn)}</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('')}
     </div>
   `;
 }
@@ -1909,7 +2215,7 @@ function renderMessagesView() {
               return `
                 <div class="msg-item ${isNew ? 'unread' : ''}">
                   <div class="msg-meta">
-                    <span>${escapeHtml(m.msg_date || '')}${isNew ? ' · <strong style="color:#FDE68A;">NEW</strong>' : ''}</span>
+                    <span>${escapeHtml(formatShortDateLocalized(m.msg_date))}${isNew ? ' · <strong style="color:#FDE68A;">NEW</strong>' : ''}</span>
                     <span>${escapeHtml(m.tour || '')}</span>
                   </div>
                   <div class="msg-primary">${escapeHtml(primary)}</div>
@@ -1931,6 +2237,9 @@ function renderSettingsView() {
     : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
 
   const curMapStyle = navCtrl.styleKey || 'dark';
+  const displayName = getDisplayUserName() || (state.user && state.user.email) || 'Courier';
+  const todayStr = todayIso();
+  const activeOrUpcomingDelegations = (state.delegations || []).filter((d) => !d.end_date || d.end_date >= todayStr);
 
   return `
     <div class="dash-grid">
@@ -1942,7 +2251,7 @@ function renderSettingsView() {
           <label class="profile-avatar-btn pressable" for="profilePhotoInput">${avatarInner}</label>
           <input id="profilePhotoInput" type="file" accept="image/*" style="display:none;" />
           <div style="font-size:13px;color:var(--text-muted);line-height:1.4;min-width:0;">
-            <strong style="color:var(--text);font-size:15px;">${escapeHtml(state.profile.name || state.user.email || 'Courier')}</strong><br/>
+            <strong style="color:var(--text);font-size:15px;">${escapeHtml(displayName)}</strong><br/>
             ${escapeHtml(t().profilePhotoHint)}
             <div class="profile-photo-actions">
               <label class="small-btn pressable" for="profilePhotoInput">${escapeHtml(t().changePhoto)}</label>
@@ -1951,60 +2260,81 @@ function renderSettingsView() {
           </div>
         </div>
         <label class="field-label" for="profileNameInput">${escapeHtml(t().courierName)}</label>
-        <input id="profileNameInput" class="text-input" type="text" value="${escapeHtml(state.profile.name || '')}" />
+        <input id="profileNameInput" class="text-input" type="text" value="${escapeHtml(displayName)}" />
         <div class="sheet-footer">
           <button id="saveProfileBtn" class="btn primary pressable">${escapeHtml(t().saveProfile)}</button>
         </div>
       </section>
 
-      <!-- RIDING Preferences -->
+      <!-- Navigation Preferences (auto-advance & map rotation managed by depot settings) -->
       <section class="dash-card">
-        <h2 class="sheet-title">RIDING</h2>
+        <h2 class="sheet-title">${escapeHtml(t().ridingTitle)}</h2>
         <div class="toggle-row">
           <div>
-            <div style="font-weight:700;font-size:14.5px;">Map turns with me</div>
-            <div style="font-size:12.5px;color:var(--text-muted);">Rotate Navigate map to match GPS heading</div>
-          </div>
-          <label class="toggle-switch">
-            <input type="checkbox" id="toggleMapTurns" ${state.riding.mapTurnsWithMe ? 'checked' : ''} />
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
-        <div class="toggle-row">
-          <div>
-            <div style="font-weight:700;font-size:14.5px;">Spoken arrivals</div>
-            <div style="font-size:12.5px;color:var(--text-muted);">Speak address &amp; client name via speechSynthesis</div>
+            <div style="font-weight:700;font-size:14.5px;">${escapeHtml(t().spokenArrivalsTitle)}</div>
+            <div style="font-size:12.5px;color:var(--text-muted);">${escapeHtml(t().spokenArrivalsSub)}</div>
           </div>
           <label class="toggle-switch">
             <input type="checkbox" id="toggleSpoken" ${state.riding.spokenArrivals ? 'checked' : ''} />
             <span class="toggle-slider"></span>
           </label>
         </div>
-        <div class="toggle-row">
-          <div>
-            <div style="font-weight:700;font-size:14.5px;">Auto-advance (~25m)</div>
-            <div style="font-size:12.5px;color:var(--text-muted);">Automatically highlight next stop within 25 meters</div>
-          </div>
-          <label class="toggle-switch">
-            <input type="checkbox" id="toggleAutoAdvance" ${state.riding.autoAdvance ? 'checked' : ''} />
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
-        <label class="field-label" style="margin-top:12px;">Navigate Map Theme</label>
+        <label class="field-label" style="margin-top:12px;">${escapeHtml(t().mapThemeLabel)}</label>
         <div class="lang-toggle">
-          <button class="lang-opt pressable ${curMapStyle === 'dark' ? 'active' : ''}" data-set-map-style="dark" type="button">Dark</button>
-          <button class="lang-opt pressable ${curMapStyle === 'liberty' ? 'active' : ''}" data-set-map-style="liberty" type="button">Liberty</button>
+          <button class="lang-opt pressable ${curMapStyle === 'dark' ? 'active' : ''}" data-set-map-style="dark" type="button">${escapeHtml(t().darkTheme)}</button>
+          <button class="lang-opt pressable ${curMapStyle === 'liberty' ? 'active' : ''}" data-set-map-style="liberty" type="button">${escapeHtml(t().libertyTheme)}</button>
         </div>
       </section>
 
+      ${
+        state.activeRoute
+          ? `<section class="dash-card">
+              <h2 class="sheet-title">${escapeHtml(t().substituteAccess)}</h2>
+              <p class="sheet-sub">${escapeHtml(t().substituteSub)}</p>
+              ${
+                activeOrUpcomingDelegations.length
+                  ? activeOrUpcomingDelegations
+                      .map(
+                        (d) => `
+                          <div class="member-row">
+                            <div style="min-width:0;">
+                              <strong>${escapeHtml(d.substitute_email)}</strong>
+                              <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(formatShortDateLocalized(d.start_date))} → ${escapeHtml(formatShortDateLocalized(d.end_date))}</div>
+                            </div>
+                            <button class="small-btn danger-outline pressable" data-remove-delegation="${escapeHtml(d.id)}" type="button">${escapeHtml(t().revokeBtn)}</button>
+                          </div>
+                        `
+                      )
+                      .join('')
+                  : `<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">${escapeHtml(t().noDelegations)}</div>`
+              }
+              <label class="field-label" for="subEmail">${escapeHtml(t().subEmailLabel)}</label>
+              <input id="subEmail" class="text-input" type="email" placeholder="substitute@example.com" />
+              <div class="form-grid-2">
+                <div>
+                  <label class="field-label" for="subFrom">${escapeHtml(t().startDateLabel)}</label>
+                  <input id="subFrom" class="text-input" type="date" value="${todayStr}" />
+                </div>
+                <div>
+                  <label class="field-label" for="subUntil">${escapeHtml(t().endDateLabel)}</label>
+                  <input id="subUntil" class="text-input" type="date" value="${todayStr}" />
+                </div>
+              </div>
+              <div class="sheet-footer">
+                <button id="inviteSubBtn" class="btn primary pressable" type="button">${escapeHtml(t().addSubBtn)}</button>
+              </div>
+            </section>`
+          : ''
+      }
+
       <!-- Route Setup & Admin Accordion (collapsed by default) -->
       <details class="admin-accordion" ${!state.activeRoute ? 'open' : ''}>
-        <summary>Route Setup &amp; Admin</summary>
+        <summary>${escapeHtml(t().routeSetupAdmin)}</summary>
         <div class="admin-accordion-body">
           ${
             state.activeRoute
               ? `<section class="dash-card">
-                  <h2 class="sheet-title">Active Route: ${escapeHtml(state.activeRoute.name)}</h2>
+                  <h2 class="sheet-title">${escapeHtml(state.activeRoute.name)}</h2>
                   <p class="sheet-sub">Paste a daily depot email or import clients via CSV directly into this route.</p>
                   <div class="sheet-footer">
                     <button id="openPasteEmailBtn" class="btn pressable" type="button">Paste Email</button>
@@ -2016,52 +2346,15 @@ function renderSettingsView() {
 
           <section class="dash-card">
             <h2 class="sheet-title">Create New Route</h2>
-            <p class="sheet-sub">Set up a new route with its depot tour codes and auto-generated relay address.</p>
+            <p class="sheet-sub">Set up a new route with its depot tour codes.</p>
             <label class="field-label" for="newRouteName">Route Name</label>
-            <input id="newRouteName" class="text-input" type="text" placeholder="Tournée Boucle" />
+            <input id="newRouteName" class="text-input" type="text" placeholder="Boucle" />
             <label class="field-label" for="newRouteTours">Depot Tour Codes (comma-separated)</label>
-            <input id="newRouteTours" class="text-input" type="text" value="BESANCON CENTRE - BOUCLE, BESANCON BATTANT, BESANCON MAIRIE LISTE" />
+            <input id="newRouteTours" class="text-input" type="text" value="" />
             <div class="sheet-footer">
               <button id="createRouteBtn" class="btn primary pressable" type="button">Create Route</button>
             </div>
           </section>
-
-          ${
-            state.activeRoute
-              ? `<section class="dash-card">
-                  <h2 class="sheet-title">Leave / Assign Substitute</h2>
-                  <p class="sheet-sub">Grant temporary access to a substitute courier by email.</p>
-                  ${state.routeMembers
-                    .map(
-                      (m) => `
-                        <div class="member-row">
-                          <div style="min-width:0;">
-                            <strong>${escapeHtml(m.invite_email || m.user_id || 'Member')}</strong> · <span style="color:#93C5FD;">${escapeHtml(m.role)}</span>
-                            ${m.active_until ? `<div style="font-size:11.5px;color:var(--text-muted);">Until ${escapeHtml(String(m.active_until).slice(0, 10))}</div>` : ''}
-                          </div>
-                          ${m.role !== 'owner' ? `<button class="small-btn danger-outline pressable" data-remove-member="${escapeHtml(m.id)}">Remove</button>` : ''}
-                        </div>
-                      `
-                    )
-                    .join('')}
-                  <label class="field-label" for="subEmail">Substitute Email</label>
-                  <input id="subEmail" class="text-input" type="email" placeholder="substitute@gmail.com" />
-                  <div class="form-grid-2">
-                    <div>
-                      <label class="field-label" for="subFrom">Active From</label>
-                      <input id="subFrom" class="text-input" type="date" value="${todayIso()}" />
-                    </div>
-                    <div>
-                      <label class="field-label" for="subUntil">Active Until</label>
-                      <input id="subUntil" class="text-input" type="date" />
-                    </div>
-                  </div>
-                  <div class="sheet-footer">
-                    <button id="inviteSubBtn" class="btn primary pressable" type="button">Assign Substitute</button>
-                  </div>
-                </section>`
-              : ''
-          }
         </div>
       </details>
 
@@ -2074,11 +2367,11 @@ function renderSettingsView() {
           <button class="lang-opt pressable ${state.lang === 'fr' ? 'active' : ''}" data-set-lang="fr">Français</button>
         </div>
         <div style="margin-top:12px;font-size:12.5px;color:var(--text-muted);">
-          Signed in as <strong>${escapeHtml(state.user.email || '')}</strong> · Offline queue: ${loadOfflineQueue().length}
+          ${escapeHtml(t().signedInAs)} <strong>${escapeHtml(state.user.email || '')}</strong> · ${escapeHtml(t().offlineQueue)}: ${loadOfflineQueue().length}
         </div>
         <div class="sheet-footer">
-          <button id="forceFullSyncBtn" class="btn pressable" type="button">Force Full Sync</button>
-          <button id="signOutBtn" class="btn danger-outline pressable" type="button">Sign Out</button>
+          <button id="forceFullSyncBtn" class="btn pressable" type="button">${escapeHtml(t().forceFullSync)}</button>
+          <button id="signOutBtn" class="btn danger-outline pressable" type="button">${escapeHtml(t().signOut)}</button>
         </div>
       </section>
     </div>
@@ -2153,7 +2446,7 @@ async function reopenCompletedSession() {
   state.showDoneMissedList = false;
   persistCurrentCache();
   render(false);
-  showToast('Session re-opened');
+  showToast(t().sessionReopened);
   await mutateOrQueue({ type: 'upsertSession', payload: updated });
 }
 
@@ -2163,7 +2456,7 @@ async function resetActiveSession() {
   state.routeSession = null;
   persistCurrentCache();
   render(false);
-  showToast('Timer reset');
+  showToast(t().timerReset);
   if (oldId) {
     await mutateOrQueue({ type: 'deleteSession', payload: { id: oldId } });
   }
@@ -2302,6 +2595,40 @@ function confirmMissed() {
   });
 }
 
+function renderEditingMagsChips() {
+  const listEl = document.getElementById('cMagChipsList');
+  const selEl = document.getElementById('cMagAddSelect');
+  const addBtn = document.getElementById('cMagAddBtn');
+  if (!listEl || !selEl) return;
+
+  if (addBtn) addBtn.textContent = t().addMagBtn;
+  const secLbl = document.getElementById('cMagSectionLabel');
+  if (secLbl) secLbl.textContent = t().magazinesLabel;
+
+  listEl.innerHTML = state.editingMags.length
+    ? state.editingMags
+        .map((m, idx) => {
+          const color = getPubColor(m.name);
+          const dayVal = m.day || getDefaultMagDayForName(m.name) || 'Mon';
+          return `
+            <div class="mag-chip-row" data-mag-idx="${idx}">
+              <span class="mag-chip-dot" style="background:${escapeHtml(color)};"></span>
+              <span class="mag-chip-name">${escapeHtml(canonicalPubLabel(m.name))}</span>
+              <input class="mag-chip-qty" type="number" min="1" value="${Number(m.qty) || 1}" data-mag-qty="${idx}" aria-label="Qty" />
+              <input class="mag-chip-day" type="text" value="${escapeHtml(dayVal)}" placeholder="Mon/Thu" data-mag-day="${idx}" aria-label="Day" />
+              <button class="mag-chip-remove pressable" type="button" data-mag-remove="${idx}" aria-label="Remove">&times;</button>
+            </div>
+          `;
+        })
+        .join('')
+    : `<div style="font-size:12.5px;color:var(--text-muted);padding:4px 2px;">${escapeHtml(t().noMagsAssigned)}</div>`;
+
+  const activeMags = getActiveMagPublications();
+  selEl.innerHTML =
+    `<option value="">${escapeHtml(t().selectMag)}</option>` +
+    activeMags.map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)} (${escapeHtml(p.default_days || 'Mon')})</option>`).join('');
+}
+
 function openClientModal(clientId = null) {
   const client = clientId ? state.clients.find((c) => c.id === clientId) : null;
   state.editingClientId = client ? client.id : null;
@@ -2323,8 +2650,15 @@ function openClientModal(clientId = null) {
   document.getElementById('cDays').value = client ? client.days || 'LMMJVSD' : 'LMMJVSD';
   renderDaysPicker(parseDaysMask(document.getElementById('cDays').value));
   document.getElementById('cMondeDays').value = client ? client.monde_days || '' : '';
-  document.getElementById('cMagazines').value = client ? formatMagazinesToString(client.magazines) : '';
-  document.getElementById('cMagDay').value = client ? client.mag_day || '' : '';
+
+  state.editingMags = client
+    ? getClientMagArray(client).map((m) => {
+        const resolvedDays = getMagItemDays(m, client);
+        const dayStr = m.day || (resolvedDays.length ? resolvedDays.map((d) => d.charAt(0).toUpperCase() + d.slice(1)).join(',') : '');
+        return { name: canonicalPubLabel(m.name), qty: Number(m.qty) || 1, day: dayStr };
+      })
+    : [];
+  renderEditingMagsChips();
 
   const mapsWrap = document.getElementById('clientMapsWrap');
   const mapsLink = document.getElementById('clientMapsLink');
@@ -2337,6 +2671,71 @@ function openClientModal(clientId = null) {
     }
   }
   openModal('clientModal');
+}
+
+function openPubModal(pubId = null) {
+  const pub = pubId ? getAllPublications().find((p) => p.id === pubId) : null;
+  state.editingPubId = pub ? pub.id : null;
+  document.getElementById('pubModalTitle').textContent = pub ? t().editPubTitle : t().addPubTitle;
+  document.getElementById('pubNameLabel').textContent = t().nameLabel;
+  document.getElementById('pubTypeLabel').textContent = t().typeLabel;
+  document.getElementById('pubColorLabel').textContent = t().colorLabel;
+  document.getElementById('pubDaysLabel').textContent = t().defaultDaysLabel;
+  document.getElementById('pubCancelBtn').textContent = t().cancel;
+  document.getElementById('pubSaveBtn').textContent = t().saveBtn;
+
+  document.getElementById('pubNameInput').value = pub ? pub.name || '' : '';
+  document.getElementById('pubTypeSelect').value = pub ? pub.type || 'magazine' : 'magazine';
+  document.getElementById('pubColorInput').value = (pub && pub.color) || '#3B82F6';
+  document.getElementById('pubDaysInput').value = pub ? pub.default_days || 'Mon' : 'Mon';
+  openModal('pubModal');
+}
+
+async function savePubFromModal() {
+  const name = document.getElementById('pubNameInput').value.trim();
+  const type = document.getElementById('pubTypeSelect').value === 'daily' ? 'daily' : 'magazine';
+  const color = document.getElementById('pubColorInput').value || FALLBACK_PUB_COLOR;
+  const default_days = document.getElementById('pubDaysInput').value.trim() || (type === 'daily' ? 'LMMJVSD' : 'Mon');
+  const depotId = (state.activeRoute && state.activeRoute.depot_id) || (state.activeDepot && state.activeDepot.id);
+  if (!name || !depotId) return;
+
+  const existing = state.editingPubId ? state.publications.find((p) => p.id === state.editingPubId) : null;
+  if (existing) {
+    Object.assign(existing, { name, type, color, default_days });
+    persistCurrentCache();
+    closeModal('pubModal');
+    render(false);
+    showToast(t().pubUpdated);
+    await mutateOrQueue({ type: 'updatePublication', payload: { id: existing.id, name, type, color, default_days } });
+  } else {
+    const maxSort = state.publications.reduce((m, p) => Math.max(m, Number(p.sort_order) || 0), 100);
+    const created = {
+      id: crypto.randomUUID(),
+      depot_id: depotId,
+      name,
+      type,
+      color,
+      default_days,
+      active: true,
+      sort_order: maxSort + 10,
+    };
+    state.publications.push(created);
+    persistCurrentCache();
+    closeModal('pubModal');
+    render(false);
+    showToast(t().pubSaved);
+    await mutateOrQueue({ type: 'insertPublication', payload: created });
+  }
+}
+
+async function togglePubActive(pubId) {
+  const pub = state.publications.find((p) => p.id === pubId);
+  if (!pub) return;
+  pub.active = pub.active === false;
+  persistCurrentCache();
+  render(false);
+  showToast(t().pubUpdated);
+  await mutateOrQueue({ type: 'updatePublication', payload: { id: pub.id, active: pub.active } });
 }
 
 function renderDaysPicker(mask) {
@@ -2363,16 +2762,28 @@ async function saveClientFromModal() {
 
   let coords = existing ? { lat: existing.lat, lng: existing.lng } : { lat: null, lng: null };
   if (addressChanged && navigator.onLine && street) {
-    const geo = await geocodeAddress(number, street);
+    const geo = await geocodeAddress(number, street, getActiveLocationContext());
     if (geo) coords = geo;
   }
 
-  const parsedMags = formatMagazinesForDb(document.getElementById('cMagazines').value.trim());
-  let magDay = document.getElementById('cMagDay').value.trim();
-  if (!magDay && parsedMags.some((m) => m.day)) {
-    const uniq = Array.from(new Set(parsedMags.flatMap((m) => parseMagDayTokens(m.day))));
-    magDay = uniq.map((d) => d.charAt(0).toUpperCase() + d.slice(1)).join(',');
-  }
+  // Clean per-magazine list & automatically recalculate client.mag_day from remaining magazines
+  const parsedMags = state.editingMags
+    .filter((m) => m && m.name && m.name.trim())
+    .map((m) => {
+      const obj = { name: m.name.trim(), qty: Math.max(1, Number(m.qty) || 1) };
+      const d = String(m.day || '').trim();
+      if (d) obj.day = d;
+      return obj;
+    });
+  const uniqDays = Array.from(
+    new Set(
+      parsedMags.flatMap((m) => {
+        const raw = m.day || getDefaultMagDayForName(m.name);
+        return parseMagDayTokens(raw);
+      })
+    )
+  );
+  const magDay = uniqDays.map((d) => d.charAt(0).toUpperCase() + d.slice(1)).join(',');
 
   const fields = {
     number,
@@ -2404,6 +2815,7 @@ async function saveClientFromModal() {
     const newClient = {
       id: crypto.randomUUID(),
       route_id: state.activeRouteId,
+      depot_id: (state.activeRoute && state.activeRoute.depot_id) || (state.activeDepot && state.activeDepot.id) || null,
       sort_order: maxOrder + 10,
       ...fields,
       status: 'active',
@@ -2490,13 +2902,21 @@ function buildDirectionsUrl(g) {
   if (g.lat != null && g.lng != null && Number.isFinite(Number(g.lat)) && Number.isFinite(Number(g.lng))) {
     return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${g.lat},${g.lng}`)}`;
   }
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${formatAddress(g)} Besancon France`)}`;
+  const loc = getActiveLocationContext();
+  const dest = [formatAddress(g), loc.postalCode, loc.city, loc.country].filter(Boolean).join(' ');
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`;
 }
 
 function renderStopsDrawerContents() {
   const todayIdx = getTodayIndex();
   const pubTabs = document.getElementById('stopsPubFilters');
   const listEl = document.getElementById('stopsDrawerList');
+  const titleEl = document.getElementById('stopsDrawerTitle');
+  const searchEl = document.getElementById('stopsDrawerSearch');
+  const closeEl = document.getElementById('stopsDrawerCloseBtn');
+  if (titleEl) titleEl.textContent = t().stopsTitle;
+  if (searchEl) searchEl.placeholder = t().searchStopPlaceholder;
+  if (closeEl) closeEl.textContent = t().closeBtn;
 
   const allGroups = groupClientsByBuilding(getClientsForDay(todayIdx));
   const missedGroupCount = allGroups.filter((g) => g.clients.some((c) => getClientTodayStatus(c.id) === 'missed')).length;
@@ -2505,11 +2925,11 @@ function renderStopsDrawerContents() {
   }
 
   pubTabs.innerHTML = [
-    `<button class="filter-pill pressable ${state.stopsDrawerPub === 'all' ? 'active' : ''}" data-drawer-pub="all" type="button">All</button>`,
-    `<button class="filter-pill pub-monde pressable ${state.stopsDrawerPub === 'monde' ? 'active' : ''}" data-drawer-pub="monde" type="button"><span class="pub-dot"></span><span>Le Monde</span></button>`,
-    `<button class="filter-pill pub-point pressable ${state.stopsDrawerPub === 'mags' ? 'active' : ''}" data-drawer-pub="mags" type="button"><span class="pub-dot"></span><span>Magazines</span></button>`,
+    `<button class="filter-pill pressable ${state.stopsDrawerPub === 'all' ? 'active' : ''}" data-drawer-pub="all" type="button">${escapeHtml(t().allFilter)}</button>`,
+    `<button class="filter-pill pub-monde pressable ${state.stopsDrawerPub === 'monde' ? 'active' : ''}" style="--pub-c:${getPubColor('Le Monde')};" data-drawer-pub="monde" type="button"><span class="pub-dot"></span><span>Le Monde</span></button>`,
+    `<button class="filter-pill pub-point pressable ${state.stopsDrawerPub === 'mags' ? 'active' : ''}" style="--pub-c:${getPubColor('Le Point')};" data-drawer-pub="mags" type="button"><span class="pub-dot"></span><span>${escapeHtml(t().magazinesFilter)}</span></button>`,
     missedGroupCount > 0
-      ? `<button class="filter-pill pill-missed pressable ${state.stopsDrawerPub === 'missed' ? 'active' : ''}" data-drawer-pub="missed" type="button"><span class="pub-dot"></span><span>Not Delivered (${missedGroupCount})</span></button>`
+      ? `<button class="filter-pill pill-missed pressable ${state.stopsDrawerPub === 'missed' ? 'active' : ''}" data-drawer-pub="missed" type="button"><span class="pub-dot"></span><span>${escapeHtml(t().notDeliveredFilter(missedGroupCount))}</span></button>`
       : '',
   ].join('');
 
@@ -2544,7 +2964,7 @@ function renderStopsDrawerContents() {
           `;
         })
         .join('')
-    : `<div class="empty-state" style="padding:18px;">No matching stops.</div>`;
+    : `<div class="empty-state" style="padding:18px;">${escapeHtml(t().noMatchingStops)}</div>`;
 }
 
 /* ============================================================================
@@ -2652,7 +3072,7 @@ document.getElementById('csvRunBtn').addEventListener('click', async () => {
     let lng = null;
     if (doGeocode && street) {
       statusEl.textContent = `Geocoding ${i + 1} / ${rows.length}…`;
-      const geo = await geocodeAddress(number, street);
+      const geo = await geocodeAddress(number, street, getActiveLocationContext());
       if (geo) {
         lat = geo.lat;
         lng = geo.lng;
@@ -2662,6 +3082,7 @@ document.getElementById('csvRunBtn').addEventListener('click', async () => {
 
     payload.push({
       route_id: state.activeRouteId,
+      depot_id: (state.activeRoute && state.activeRoute.depot_id) || (state.activeDepot && state.activeDepot.id) || null,
       sort_order: (i + 1) * 10,
       street,
       number,
@@ -3248,10 +3669,41 @@ document.addEventListener('click', async (e) => {
   }
   if (e.target.id === 'saveProfileBtn') {
     const inp = document.getElementById('profileNameInput');
-    if (inp) state.profile.name = inp.value.trim();
-    saveProfile();
+    if (inp) {
+      const nextName = inp.value.trim();
+      state.profile.name = nextName;
+      if (state.dbProfile) state.dbProfile.full_name = nextName;
+      saveProfile();
+      if (state.user && state.user.id) {
+        mutateOrQueue({ type: 'updateProfile', payload: { id: state.user.id, full_name: nextName } });
+      }
+    }
     renderNavAndHeader();
     showToast(t().profileSaved);
+    return;
+  }
+  if (e.target.id === 'addPubBtn') { openPubModal(null); return; }
+  const editPubBtn = e.target.closest('[data-edit-pub]');
+  if (editPubBtn) { openPubModal(editPubBtn.dataset.editPub); return; }
+  const togglePubBtn = e.target.closest('[data-toggle-pub]');
+  if (togglePubBtn) { await togglePubActive(togglePubBtn.dataset.togglePub); return; }
+  const magRemoveBtn = e.target.closest('[data-mag-remove]');
+  if (magRemoveBtn) {
+    const idx = Number(magRemoveBtn.dataset.magRemove);
+    if (Number.isInteger(idx) && idx >= 0 && idx < state.editingMags.length) {
+      state.editingMags.splice(idx, 1);
+      renderEditingMagsChips();
+    }
+    return;
+  }
+  if (e.target.id === 'cMagAddBtn') {
+    const sel = document.getElementById('cMagAddSelect');
+    const name = sel && sel.value ? sel.value.trim() : '';
+    if (name) {
+      const defDay = getDefaultMagDayForName(name) || 'Mon';
+      state.editingMags.push({ name, qty: 1, day: defDay });
+      renderEditingMagsChips();
+    }
     return;
   }
   if (e.target.id === 'openPasteEmailBtn') {
@@ -3290,43 +3742,38 @@ document.addEventListener('click', async (e) => {
   }
   if (e.target.id === 'inviteSubBtn') {
     const email = document.getElementById('subEmail').value.trim().toLowerCase();
-    const from = document.getElementById('subFrom').value;
-    const until = document.getElementById('subUntil').value;
+    const from = document.getElementById('subFrom').value || todayIso();
+    const until = document.getElementById('subUntil').value || from;
     if (!email || !state.activeRouteId) return;
-    if (from && until && until < from) {
-      showToast('Active Until date cannot be earlier than Active From.');
-      return;
-    }
-    const alreadyMember = state.routeMembers.some(
-      (m) => String(m.invite_email || '').trim().toLowerCase() === email
-    );
-    if (alreadyMember) {
-      showToast(`${email} is already invited on this route.`);
+    if (until < from) {
+      showToast(state.lang === 'fr' ? 'La date de fin doit être ≥ début.' : 'End date cannot be earlier than start date.');
       return;
     }
     try {
-      await inviteRouteMember({
+      await createRouteDelegation({
         routeId: state.activeRouteId,
         email,
-        role: 'substitute',
-        activeFrom: from ? new Date(from + 'T00:00:00').toISOString() : undefined,
-        activeUntil: until ? new Date(until + 'T23:59:59').toISOString() : null,
+        startDate: from,
+        endDate: until,
+        createdBy: state.user && state.user.id,
       });
-      state.routeMembers = await fetchRouteMembers(state.activeRouteId);
+      state.delegations = await fetchRouteDelegations(state.activeRouteId);
+      persistCurrentCache();
       render(false);
-      showToast(`Invited ${email}`);
+      showToast(t().delegationAdded(email));
     } catch (err) {
-      showToast(`Invite failed: ${err.message}`);
+      showToast(`Error: ${err.message}`);
     }
     return;
   }
-  const remMem = e.target.closest('[data-remove-member]');
-  if (remMem) {
+  const remDeleg = e.target.closest('[data-remove-delegation]');
+  if (remDeleg) {
     try {
-      await removeRouteMember(remMem.dataset.removeMember);
-      state.routeMembers = await fetchRouteMembers(state.activeRouteId);
+      await deleteRouteDelegation(remDeleg.dataset.removeDelegation);
+      state.delegations = await fetchRouteDelegations(state.activeRouteId);
+      persistCurrentCache();
       render(false);
-      showToast('Member removed');
+      showToast(t().delegationRevoked);
     } catch (err) {
       showToast(err.message);
     }
@@ -3352,9 +3799,26 @@ document.addEventListener('change', async (e) => {
     await loadActiveRoute(false, false);
     return;
   }
-  if (e.target.id === 'toggleMapTurns') { state.riding.mapTurnsWithMe = e.target.checked; saveRiding(); }
   if (e.target.id === 'toggleSpoken') { state.riding.spokenArrivals = e.target.checked; saveRiding(); }
-  if (e.target.id === 'toggleAutoAdvance') { state.riding.autoAdvance = e.target.checked; saveRiding(); }
+  if (e.target.dataset && e.target.dataset.magQty !== undefined) {
+    const idx = Number(e.target.dataset.magQty);
+    if (state.editingMags[idx]) state.editingMags[idx].qty = Math.max(1, Number(e.target.value) || 1);
+  }
+  if (e.target.dataset && e.target.dataset.magDay !== undefined) {
+    const idx = Number(e.target.dataset.magDay);
+    if (state.editingMags[idx]) state.editingMags[idx].day = e.target.value.trim();
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.dataset && e.target.dataset.magQty !== undefined) {
+    const idx = Number(e.target.dataset.magQty);
+    if (state.editingMags[idx]) state.editingMags[idx].qty = Math.max(1, Number(e.target.value) || 1);
+  }
+  if (e.target.dataset && e.target.dataset.magDay !== undefined) {
+    const idx = Number(e.target.dataset.magDay);
+    if (state.editingMags[idx]) state.editingMags[idx].day = e.target.value.trim();
+  }
 });
 
 document.getElementById('stopsDrawerSearch').addEventListener('input', (e) => {
@@ -3377,6 +3841,8 @@ document.getElementById('missedConfirmBtn').addEventListener('click', confirmMis
 document.getElementById('clientCancelBtn').addEventListener('click', () => closeModal('clientModal'));
 document.getElementById('clientSaveBtn').addEventListener('click', saveClientFromModal);
 document.getElementById('stopClientBtn').addEventListener('click', stopEditingClient);
+document.getElementById('pubCancelBtn').addEventListener('click', () => closeModal('pubModal'));
+document.getElementById('pubSaveBtn').addEventListener('click', savePubFromModal);
 document.getElementById('placeCancelBtn').addEventListener('click', () => closeModal('placeModal'));
 document.getElementById('placeConfirmBtn').addEventListener('click', () => {
   const idx = Number(document.getElementById('placeSelect').value) || 0;

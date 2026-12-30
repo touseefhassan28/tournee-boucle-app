@@ -19,8 +19,13 @@
       <div class="brand">
         <span id="syncDot" class="sync-dot" title="Sync status"></span>
         <img id="headerAvatar" class="header-avatar" alt="Courier" style="display:none;" />
-        <span id="headerTitle" class="brand-title">Tournée Boucle</span>
-        <select id="routeSwitcher" class="route-switcher" style="display:none;" aria-label="Switch route"></select>
+        <div class="brand-text-wrap">
+          <div class="brand-route-row">
+            <span id="headerTitle" class="brand-title">MaTournée</span>
+            <select id="routeSwitcher" class="route-switcher" style="display:none;" aria-label="Switch route"></select>
+          </div>
+          <span id="headerUserName" class="header-user-name" style="display:none;"></span>
+        </div>
       </div>
       <div class="header-actions">
         <button id="wakeLockBtn" class="icon-btn pressable" style="display:none;" title="Keep screen awake" aria-label="Keep screen awake">
@@ -169,15 +174,11 @@
       <label class="field-label" for="cErEdition">ER Edition (optional)</label>
       <input id="cErEdition" class="text-input" type="text" placeholder="ici Besançon" />
 
-      <div class="form-grid-2">
-        <div>
-          <label class="field-label" for="cMagazines">Magazines (Name:Qty[:Day])</label>
-          <input id="cMagazines" class="text-input" type="text" placeholder="TV7:1:Mon, Paris Match:1:Thu" />
-        </div>
-        <div>
-          <label class="field-label" for="cMagDay">Mag Day (Mon/Thu)</label>
-          <input id="cMagDay" class="text-input" type="text" placeholder="Mon,Thu" />
-        </div>
+      <label class="field-label" id="cMagSectionLabel">Magazines</label>
+      <div id="cMagChipsList" class="mag-chips-editor"></div>
+      <div class="mag-add-row">
+        <select id="cMagAddSelect" class="select-input"></select>
+        <button id="cMagAddBtn" class="small-btn pressable" type="button">+ Add</button>
       </div>
 
       <div id="clientMapsWrap" style="margin-top:12px;display:none;">
@@ -194,6 +195,35 @@
       <div class="sheet-footer">
         <button id="clientCancelBtn" class="btn pressable"></button>
         <button id="clientSaveBtn" class="btn primary pressable"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Publication Modal -->
+  <div id="pubModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <h2 id="pubModalTitle" class="sheet-title">Add Publication</h2>
+      <label class="field-label" for="pubNameInput" id="pubNameLabel">Name</label>
+      <input id="pubNameInput" class="text-input" type="text" placeholder="Paris Match" />
+      <div class="form-grid-2">
+        <div>
+          <label class="field-label" for="pubTypeSelect" id="pubTypeLabel">Type</label>
+          <select id="pubTypeSelect" class="select-input">
+            <option value="magazine">Magazine</option>
+            <option value="daily">Daily</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="pubColorInput" id="pubColorLabel">Color</label>
+          <input id="pubColorInput" class="text-input color-input" type="color" value="#3B82F6" />
+        </div>
+      </div>
+      <label class="field-label" for="pubDaysInput" id="pubDaysLabel">Default Days</label>
+      <input id="pubDaysInput" class="text-input" type="text" placeholder="Mon or Thu or LMMJVSD" />
+      <div class="sheet-footer">
+        <button id="pubCancelBtn" class="btn pressable" type="button">Cancel</button>
+        <button id="pubSaveBtn" class="btn primary pressable" type="button">Save</button>
       </div>
     </div>
   </div>

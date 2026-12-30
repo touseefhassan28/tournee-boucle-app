@@ -798,6 +798,7 @@ export class NavigateController {
     const now = Date.now();
     if (!settings.autoAdvance || !this.currentPos || now < this.manualOverrideUntil) return;
 
+    const radiusM = Number(settings.autoAdvanceRadiusM) > 0 ? Number(settings.autoAdvanceRadiusM) : 38;
     const groups = this.hooks.getGroups();
     if (!groups.length || this.activeIndex >= groups.length) return;
 
@@ -807,13 +808,13 @@ export class NavigateController {
         ? haversineMeters(this.currentPos.lat, this.currentPos.lng, Number(activeGroup.lat), Number(activeGroup.lng))
         : Infinity;
 
-    // Spoken arrival for the current stop when arriving within 35m
-    if (settings.spokenArrivals && activeGroup && distToActive <= 35 && this.lastAutoSpokenKey !== activeGroup.key) {
+    // Spoken arrival for the current stop when arriving within radius
+    if (settings.spokenArrivals && activeGroup && distToActive <= radiusM && this.lastAutoSpokenKey !== activeGroup.key) {
       this.lastAutoSpokenKey = activeGroup.key;
       this.hooks.onSpeak(activeGroup);
     }
 
-    // Look for nearest upcoming stop within ~38m with hysteresis + dwell guard
+    // Look for nearest upcoming stop within radiusM with hysteresis + dwell guard
     if (now - this.lastAutoAdvanceTs < 4500) return;
 
     let nearestIdx = -1;
@@ -828,9 +829,9 @@ export class NavigateController {
       }
     }
 
-    // Must be within 38m AND meaningfully closer than current stop (prevents flip-flopping on same street)
+    // Must be within radiusM AND meaningfully closer than current stop (prevents flip-flopping on same street)
     const passesHysteresis =
-      nearestIdx !== -1 && nearestDist <= 38 && nearestDist + 8 < distToActive;
+      nearestIdx !== -1 && nearestDist <= radiusM && nearestDist + 8 < distToActive;
 
     if (!passesHysteresis) {
       this.proximityCandidate = null;
@@ -884,13 +885,16 @@ export class NavigateController {
     }
 
     // 1. Check smart OSRM cache (date + ordered stop coords signature + off-route drift check)
+    const settings = this.hooks.getSettings();
+    const offRouteM = Number(settings.offRouteRefetchM) > 0 ? Number(settings.offRouteRefetchM) : 45;
+    const isFr = settings.lang === 'fr';
     const today = getTodayIso();
     const sig = computeRouteSignature(groups);
     const cache = loadOsrmCache(today, sig);
     const cachedLeg = cache.legs && cache.legs[reqKey];
-    if (cachedLeg) {
+    if (cachedLeg && cachedLeg.lang === (isFr ? 'fr' : 'en')) {
       const drift = minDistanceToLineMeters(this.currentPos.lat, this.currentPos.lng, cachedLeg.coords);
-      if (drift <= 45) {
+      if (drift <= offRouteM) {
         const remainingDist = Math.round(
           haversineMeters(this.currentPos.lat, this.currentPos.lng, Number(active.lat), Number(active.lng))
         );
@@ -963,31 +967,31 @@ export class NavigateController {
       const type = String(m.type || '');
       const mod = String(m.modifier || 'straight').toLowerCase();
 
-      let instruction = 'Continue straight';
+      let instruction = isFr ? 'Continuez tout droit' : 'Continue straight';
       let arrow = 'straight';
       if (type === 'arrive') {
-        instruction = 'Arrive at stop';
+        instruction = isFr ? 'Arrivée à l’arrêt' : 'Arrive at stop';
         arrow = 'arrive';
       } else if (mod.includes('sharp left')) {
-        instruction = 'Sharp left';
+        instruction = isFr ? 'Tournez fort à gauche' : 'Sharp left';
         arrow = 'left';
       } else if (mod.includes('slight left')) {
-        instruction = 'Keep left';
+        instruction = isFr ? 'Serrez à gauche' : 'Keep left';
         arrow = 'slight-left';
       } else if (mod.includes('left')) {
-        instruction = 'Turn left';
+        instruction = isFr ? 'Tournez à gauche' : 'Turn left';
         arrow = 'left';
       } else if (mod.includes('sharp right')) {
-        instruction = 'Sharp right';
+        instruction = isFr ? 'Tournez fort à droite' : 'Sharp right';
         arrow = 'right';
       } else if (mod.includes('slight right')) {
-        instruction = 'Keep right';
+        instruction = isFr ? 'Serrez à droite' : 'Keep right';
         arrow = 'slight-right';
       } else if (mod.includes('right')) {
-        instruction = 'Turn right';
+        instruction = isFr ? 'Tournez à droite' : 'Turn right';
         arrow = 'right';
       } else if (mod.includes('uturn')) {
-        instruction = 'Make U-turn';
+        instruction = isFr ? 'Faites demi-tour' : 'Make U-turn';
         arrow = 'uturn';
       }
 
@@ -1005,7 +1009,7 @@ export class NavigateController {
         };
       }
 
-      cache.legs[reqKey] = { coords: geomCoords, cue, fetchedAt: Date.now() };
+      cache.legs[reqKey] = { coords: geomCoords, cue, lang: isFr ? 'fr' : 'en', fetchedAt: Date.now() };
       saveOsrmCache(cache);
 
       this.turnCue = cue;

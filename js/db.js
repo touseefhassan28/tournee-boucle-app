@@ -187,6 +187,33 @@ async function executeMutation(op) {
       if (error) throw error;
       return;
     }
+    case 'insertPublication': {
+      const { error } = await sb.from('publications').insert(op.payload);
+      if (error) throw error;
+      return;
+    }
+    case 'updatePublication': {
+      const { id, ...fields } = op.payload;
+      const { error } = await sb.from('publications').update(fields).eq('id', id);
+      if (error) throw error;
+      return;
+    }
+    case 'insertDelegation': {
+      const { error } = await sb.from('route_delegations').insert(op.payload);
+      if (error) throw error;
+      return;
+    }
+    case 'deleteDelegation': {
+      const { error } = await sb.from('route_delegations').delete().eq('id', op.payload.id);
+      if (error) throw error;
+      return;
+    }
+    case 'updateProfile': {
+      const { id, ...fields } = op.payload;
+      const { error } = await sb.from('profiles').update(fields).eq('id', id);
+      if (error) throw error;
+      return;
+    }
     default:
       return;
   }
@@ -283,30 +310,41 @@ export async function createRouteRpc({ name, depotTourCodes, inboundSlug, mairie
 }
 
 export async function fetchUserRoutes() {
-  const { data, error } = await sb.from('routes').select('*').order('created_at', { ascending: true });
+  const { data, error } = await sb.from('routes').select('*').eq('active', true).order('created_at', { ascending: true });
   if (error) throw error;
   return data || [];
 }
 
-export async function fetchRouteMembers(routeId) {
+export async function fetchCurrentProfile(userId) {
+  if (!userId) return null;
+  try {
+    const { data, error } = await sb.from('profiles').select('*').eq('id', userId).maybeSingle();
+    if (error) return null;
+    return data || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRouteDelegations(routeId) {
   const { data, error } = await sb
-    .from('route_members')
+    .from('route_delegations')
     .select('*')
     .eq('route_id', routeId)
-    .order('created_at', { ascending: true });
+    .order('start_date', { ascending: true });
   if (error) throw error;
   return data || [];
 }
 
-export async function inviteRouteMember({ routeId, email, role = 'substitute', activeFrom, activeUntil }) {
+export async function createRouteDelegation({ routeId, email, startDate, endDate, createdBy }) {
   const { data, error } = await sb
-    .from('route_members')
+    .from('route_delegations')
     .insert({
       route_id: routeId,
-      invite_email: email.trim().toLowerCase(),
-      role,
-      active_from: activeFrom || new Date().toISOString(),
-      active_until: activeUntil || null,
+      substitute_email: email.trim().toLowerCase(),
+      start_date: startDate,
+      end_date: endDate,
+      created_by: createdBy || null,
     })
     .select()
     .single();
@@ -314,8 +352,8 @@ export async function inviteRouteMember({ routeId, email, role = 'substitute', a
   return data;
 }
 
-export async function removeRouteMember(memberId) {
-  const { error } = await sb.from('route_members').delete().eq('id', memberId);
+export async function deleteRouteDelegation(delegationId) {
+  const { error } = await sb.from('route_delegations').delete().eq('id', delegationId);
   if (error) throw error;
 }
 
@@ -377,13 +415,21 @@ export async function syncRouteData(routeId, { forceFull = false } = {}) {
     .order('created_at', { ascending: false })
     .limit(1);
 
-  const [routeRes, clientsRes, msgsRes, magsRes, logsRes, sessRes] = await Promise.all([
+  // 7. Route delegations
+  const delegsReq = sb
+    .from('route_delegations')
+    .select('*')
+    .eq('route_id', routeId)
+    .order('start_date', { ascending: true });
+
+  const [routeRes, clientsRes, msgsRes, magsRes, logsRes, sessRes, delegsRes] = await Promise.all([
     routeReq,
     clientsReq,
     msgsReq,
     magsReq,
     logsReq,
     sessReq,
+    delegsReq,
   ]);
 
   if (routeRes.error) throw routeRes.error;
@@ -392,6 +438,21 @@ export async function syncRouteData(routeId, { forceFull = false } = {}) {
   if (magsRes.error) throw magsRes.error;
   if (logsRes.error) throw logsRes.error;
   if (sessRes.error) throw sessRes.error;
+
+  const delegations = delegsRes.error ? (existingCache && existingCache.delegations) || [] : delegsRes.data || [];
+
+  // 8. Depot & depot publications (multi-depot dynamic catalog)
+  let depot = (existingCache && existingCache.depot) || null;
+  let publications = (existingCache && existingCache.publications) || [];
+  const depotId = routeRes.data && routeRes.data.depot_id;
+  if (depotId) {
+    const [depotRes, pubsRes] = await Promise.all([
+      sb.from('depots').select('*').eq('id', depotId).maybeSingle(),
+      sb.from('publications').select('*').eq('depot_id', depotId).order('sort_order', { ascending: true }),
+    ]);
+    if (!depotRes.error && depotRes.data) depot = depotRes.data;
+    if (!pubsRes.error && Array.isArray(pubsRes.data)) publications = pubsRes.data;
+  }
 
   // Merge clients (Delta Sync preserves soft-deleted status='stopped' updates!)
   let mergedClients;
@@ -450,6 +511,9 @@ export async function syncRouteData(routeId, { forceFull = false } = {}) {
 
   const result = {
     route: routeRes.data,
+    depot,
+    publications,
+    delegations,
     clients: mergedClients,
     messages: mergedMessages,
     magBatches,
@@ -465,20 +529,35 @@ export async function syncRouteData(routeId, { forceFull = false } = {}) {
 }
 
 /* ============================================================================
- * FREE FRANCE GÉOPLATEFORME GEOCODING (https://data.geopf.fr/geocodage/search/)
+ * DYNAMIC GEOCODING (France Géoplateforme for France; Nominatim globally)
  * ========================================================================== */
-export async function geocodeAddress(number, street, city = 'Besançon') {
-  const q = [number, street, city, 'France'].filter(Boolean).join(' ').trim();
+export async function geocodeAddress(number, street, opts = {}) {
+  const loc = typeof opts === 'string' ? { city: opts } : opts || {};
+  const city = String(loc.city || '').trim();
+  const postalCode = String(loc.postalCode || '').trim();
+  const country = String(loc.country || 'France').trim();
+  const q = [number, street, postalCode, city, country].filter(Boolean).join(' ').trim();
   if (!q) return null;
   try {
-    const url = `https://data.geopf.fr/geocodage/search/?q=${encodeURIComponent(q)}&limit=1`;
-    const res = await fetch(url);
+    const isFrance = !country || /^fr(ance)?$/i.test(country);
+    if (isFrance) {
+      let url = `https://data.geopf.fr/geocodage/search/?q=${encodeURIComponent(q)}&limit=1`;
+      if (/^\d{5}$/.test(postalCode)) url += `&postcode=${encodeURIComponent(postalCode)}`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const feat = data && data.features && data.features[0];
+      if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return null;
+      const [lng, lat] = feat.geometry.coordinates;
+      return { lat: Number(lat), lng: Number(lng) };
+    }
+    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
+    const res = await fetch(nomUrl, { headers: { Accept: 'application/json' } });
     if (!res.ok) return null;
-    const data = await res.json();
-    const feat = data && data.features && data.features[0];
-    if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return null;
-    const [lng, lat] = feat.geometry.coordinates;
-    return { lat: Number(lat), lng: Number(lng) };
+    const arr = await res.json();
+    const first = Array.isArray(arr) && arr[0];
+    if (!first) return null;
+    return { lat: Number(first.lat), lng: Number(first.lon) };
   } catch {
     return null;
   }

@@ -54,9 +54,7 @@ const I18N = {
     placeBtn: 'Place',
     routeStops: 'Route Stops',
     swipeMissed: 'Missed',
-    swipeEdit: 'Edit',
-    finishTour: 'Finish Tour',
-    finishCardSub: (n) => (n === 0 ? 'End of route · 0 missed today' : `End of route · ${n} missed today`),
+    finishRoute: 'Finish Route',
     missedTitle: 'Log Missed Delivery',
     reasons: ["Door didn't open", 'Paper not received', 'Qty less', 'Other'],
     noteOptional: 'Optional note',
@@ -73,11 +71,6 @@ const I18N = {
     clientStopped: 'Client marked Stopped',
     undone: 'Action undone',
     undo: 'UNDO',
-    finishTitle: 'Finish Tour Summary',
-    finishZero: '0 missed deliveries today. Ready to finish tour?',
-    finishSome: (n) => `${n} missed delivery(ies) logged today:`,
-    finishNoteLabel: 'End-of-tour note (optional)',
-    confirmFinish: 'Finish Tour',
     messagesTitle: 'Messages & Alerts',
     messagesSub: 'Latest 50 messages for this route',
     noMessages: 'No messages yet.',
@@ -109,20 +102,16 @@ const I18N = {
     synced: 'Synced with Supabase',
     savedOffline: 'Saved offline — queued for sync',
     syncFailed: 'Offline — showing cached data',
-    tourLogged: 'Tour Completed!',
+    tourLogged: 'Route Complete!',
     missedLogged: 'Missed delivery logged',
-    deliveredLogged: 'Marked delivered',
     orderSaved: 'Route position saved',
-    reorderOn: 'Reorder mode ON',
-    reorderOff: 'Reorder mode OFF',
+    editModeOn: 'Edit mode ON',
+    editModeOff: 'Edit mode OFF',
     wakeOn: 'Screen Wake Lock ON',
     wakeOff: 'Screen Wake Lock OFF',
     wakeUnsupported: 'Wake Lock not supported on this browser',
     mairieNotice: (n, base) => `Mairie: ${n} instead of ${base}`,
-    tourDoneTitle: 'Tour Completed',
     tourDoneAt: (hhmm) => `Finished at ${hhmm}`,
-    tourDoneStats: (del, miss) => `${del} delivered · ${miss} missed`,
-    viewRouteBtn: 'View Clients',
     allFilter: 'All',
   },
   fr: {
@@ -151,9 +140,7 @@ const I18N = {
     placeBtn: 'Placer',
     routeStops: 'Arrêts de la tournée',
     swipeMissed: 'Manqué',
-    swipeEdit: 'Modifier',
-    finishTour: 'Terminer la tournée',
-    finishCardSub: (n) => (n === 0 ? 'Fin de tournée · 0 manqué' : `Fin de tournée · ${n} manqué(s)`),
+    finishRoute: 'Terminer la tournée',
     missedTitle: 'Signaler un arrêt manqué',
     reasons: ['Porte fermée', 'Journal non reçu', 'Quantité manquante', 'Autre'],
     noteOptional: 'Note (optionnel)',
@@ -170,11 +157,6 @@ const I18N = {
     clientStopped: 'Abonné marqué arrêté',
     undone: 'Action annulée',
     undo: 'ANNULER',
-    finishTitle: 'Résumé de fin de tournée',
-    finishZero: '0 arrêt manqué aujourd’hui. Terminer la tournée ?',
-    finishSome: (n) => `${n} arrêt(s) manqué(s) aujourd’hui :`,
-    finishNoteLabel: 'Note de fin de tournée (optionnel)',
-    confirmFinish: 'Valider fin de tournée',
     messagesTitle: 'Messages & Alertes',
     messagesSub: '50 derniers messages pour cette tournée',
     noMessages: 'Aucun message pour le moment.',
@@ -208,18 +190,14 @@ const I18N = {
     syncFailed: 'Hors ligne — données en cache affichées',
     tourLogged: 'Tournée terminée !',
     missedLogged: 'Arrêt manqué enregistré',
-    deliveredLogged: 'Marqué livré',
     orderSaved: 'Ordre enregistré',
-    reorderOn: 'Mode réorganisation ACTIVÉ',
-    reorderOff: 'Mode réorganisation DÉSACTIVÉ',
+    editModeOn: 'Mode édition ACTIVÉ',
+    editModeOff: 'Mode édition DÉSACTIVÉ',
     wakeOn: 'Écran maintenu allumé ACTIVÉ',
     wakeOff: 'Écran maintenu allumé DÉSACTIVÉ',
     wakeUnsupported: 'Wake Lock non pris en charge',
     mairieNotice: (n, base) => `Mairie : ${n} au lieu de ${base}`,
-    tourDoneTitle: 'Tournée terminée',
     tourDoneAt: (hhmm) => `Terminée à ${hhmm}`,
-    tourDoneStats: (del, miss) => `${del} livrés · ${miss} manqué(s)`,
-    viewRouteBtn: 'Voir les clients',
     allFilter: 'Tous',
   },
 };
@@ -228,15 +206,19 @@ const PUB_CATALOG = [
   { key: 'er', label: "L'Est Républicain", cls: 'pub-er', color: '#22D3EE' },
   { key: 'ici', label: 'ici Besançon', cls: 'pub-ici', color: '#FB923C' },
   { key: 'monde', label: 'Le Monde', cls: 'pub-monde', color: '#EC4899' },
-  { key: 'Paris Match', label: 'Paris Match', cls: 'pub-pm', color: '#FF2D55' },
-  { key: 'Elle', label: 'Elle', cls: 'pub-elle', color: '#E879F9' },
-  { key: 'TV7', label: 'TV7', cls: 'pub-tv7', color: '#3B82F6' },
-  { key: 'Télé Câble', label: 'Télé Câble', cls: 'pub-tele', color: '#FACC15' },
-  { key: 'Maxi', label: 'Maxi', cls: 'pub-maxi', color: '#22C55E' },
-  { key: 'Le Point', label: 'Le Point', cls: 'pub-point', color: '#A855F7' },
-  { key: 'Marianne', label: 'Marianne', cls: 'pub-marianne', color: '#F43F5E' },
-  { key: 'Art et Décoration', label: 'Art et Décoration', cls: 'pub-art', color: '#14B8A6' },
+  { key: 'Paris Match', label: 'Paris Match', cls: 'pub-pm', color: '#FF2D55', defaultMagDay: 'thu' },
+  { key: 'Elle', label: 'Elle', cls: 'pub-elle', color: '#E879F9', defaultMagDay: 'thu' },
+  { key: 'TV7', label: 'TV7', cls: 'pub-tv7', color: '#3B82F6', defaultMagDay: 'mon' },
+  { key: 'Télé Câble', label: 'Télé Câble', cls: 'pub-tele', color: '#FACC15', defaultMagDay: 'mon' },
+  { key: 'Maxi', label: 'Maxi', cls: 'pub-maxi', color: '#22C55E', defaultMagDay: 'mon' },
+  { key: 'Le Point', label: 'Le Point', cls: 'pub-point', color: '#A855F7', defaultMagDay: 'thu' },
+  { key: 'Marianne', label: 'Marianne', cls: 'pub-marianne', color: '#F43F5E', defaultMagDay: 'thu' },
+  { key: 'Art et Décoration', label: 'Art et Décoration', cls: 'pub-art', color: '#14B8A6', defaultMagDay: 'thu' },
 ];
+
+const DEFAULT_MAG_DAY_BY_LABEL = Object.fromEntries(
+  PUB_CATALOG.filter((p) => p.defaultMagDay).map((p) => [p.label, p.defaultMagDay])
+);
 
 const PUB_COLOR_BY_CLS = Object.fromEntries(PUB_CATALOG.map((p) => [p.cls, p.color]));
 
@@ -306,12 +288,12 @@ const state = {
   search: '',
   pubFilter: 'all',
   activeBatchFilter: null,
-  reorderMode: false,
+  editMode: false,
+  expandedClientId: null,
   wakeLockEnabled: false,
   syncing: false,
   navActiveIdx: loadTodayNavIdx(),
-  navHud: { hasGps: false, mapUnavailable: false, distanceMeters: null, bearing: 0, styleKey: 'dark' },
-  stopsDrawerStatus: 'todo',
+  navHud: { hasGps: false, isPannedAway: false, showRecenter: false, mapUnavailable: false, distanceMeters: null, bearing: 0, styleKey: 'dark' },
   stopsDrawerPub: 'all',
   stopsDrawerSearch: '',
   modalClient: null,
@@ -527,16 +509,54 @@ function isMagBatchActiveOnDay(batchType, dayIdx) {
   return targetShort === batchType;
 }
 
+function parseMagDayTokens(rawDay) {
+  const raw = String(rawDay || '').trim().toLowerCase();
+  if (!raw) return [];
+  return Array.from(
+    new Set(
+      raw
+        .split(/[\s,;/]+/)
+        .map((s) => s.trim().slice(0, 3))
+        .filter(Boolean)
+    )
+  );
+}
+
+function getMagItemDays(mag, client) {
+  const itemTokens = parseMagDayTokens(mag && mag.day);
+  if (itemTokens.length) return itemTokens;
+
+  const clientTokens = parseMagDayTokens(client && client.mag_day);
+  if (clientTokens.length === 1) return clientTokens;
+
+  const label = canonicalPubLabel(mag && mag.name);
+  const defDay = DEFAULT_MAG_DAY_BY_LABEL[label];
+  if (defDay && (!clientTokens.length || clientTokens.includes(defDay))) {
+    return [defDay];
+  }
+  return clientTokens;
+}
+
+function isMagItemActiveOnDay(mag, client, dayIdx, batchFilter = null) {
+  const days = getMagItemDays(mag, client);
+  if (batchFilter) {
+    return days.includes(String(batchFilter).trim().toLowerCase());
+  }
+  if (!days.length) return parseDaysMask(client.days)[dayIdx];
+  const targetShort = I18N.en.daysShort[dayIdx].toLowerCase();
+  return days.some((k) =>
+    k === 'mon' || k === 'thu' ? isMagBatchActiveOnDay(k, dayIdx) : k === targetShort
+  );
+}
+
+function getActiveMagsForDay(client, dayIdx, batchFilter = null) {
+  const mags = getClientMagArray(client);
+  if (!mags.length) return [];
+  return mags.filter((m) => isMagItemActiveOnDay(m, client, dayIdx, batchFilter));
+}
+
 function isMagActiveOnDay(client, dayIdx, batchFilter = null) {
-  if (getClientMagArray(client).length === 0) return false;
-  const raw = String(client.mag_day || '').trim().toLowerCase();
-  if (batchFilter) return raw.includes(batchFilter.toLowerCase());
-  if (!raw) return parseDaysMask(client.days)[dayIdx];
-  const matched = [];
-  if (raw.includes('mon')) matched.push('mon');
-  if (raw.includes('thu')) matched.push('thu');
-  if (matched.length) return matched.some((k) => isMagBatchActiveOnDay(k, dayIdx));
-  return raw.includes(I18N.en.daysShort[dayIdx].toLowerCase());
+  return getActiveMagsForDay(client, dayIdx, batchFilter).length > 0;
 }
 
 function isClientActiveOnDay(client, dayIdx) {
@@ -558,12 +578,10 @@ function getClientPills(client, dayIdx = state.selectedDay, batchFilter = state.
   if (showPapers && isMondeActiveOnDay(client, dayIdx)) {
     pills.push({ key: 'monde', label: 'Le Monde', qty: Number(client.monde_qty), cls: 'pub-monde' });
   }
-  if (isMagActiveOnDay(client, dayIdx, batchFilter)) {
-    getClientMagArray(client).forEach((m) => {
-      const label = canonicalPubLabel(m.name);
-      pills.push({ key: label, label, qty: Number(m.qty) || 1, cls: getPubClass(label) });
-    });
-  }
+  getActiveMagsForDay(client, dayIdx, batchFilter).forEach((m) => {
+    const label = canonicalPubLabel(m.name);
+    pills.push({ key: label, label, qty: Number(m.qty) || 1, cls: getPubClass(label) });
+  });
   return pills;
 }
 
@@ -627,6 +645,19 @@ const navCtrl = new NavigateController({
     renderNavCarouselOnly();
     renderNavHudOnly();
   },
+  onAutoAdvance: (targetIdx) => {
+    if (targetIdx === state.navActiveIdx + 1) {
+      animateCarouselStep(1, { isAuto: true });
+    } else if (targetIdx === state.navActiveIdx - 1) {
+      animateCarouselStep(-1, { isAuto: true });
+    } else {
+      navCtrl.focusBuilding(targetIdx, true);
+      state.navActiveIdx = targetIdx;
+      saveTodayNavIdx(targetIdx);
+      renderNavCarouselOnly();
+      renderNavHudOnly();
+    }
+  },
   onSpeak: (group) => {
     if (!('speechSynthesis' in window)) return;
     const addr = [group.number, group.street].filter(Boolean).join(' ');
@@ -683,7 +714,7 @@ async function geocodeMissingBuildings() {
         updatedAny = true;
         sb.from('clients').update({ lat: geo.lat, lng: geo.lng }).in('id', ids).then(() => {});
         if (state.activeTab === 'navigate' && (i % 5 === 0 || i === missing.length - 1)) {
-          navCtrl.renderPins(true);
+          navCtrl.renderPins();
           renderNavHudOnly();
         }
       }
@@ -692,7 +723,7 @@ async function geocodeMissingBuildings() {
     if (updatedAny) {
       persistCurrentCache();
       if (state.activeTab === 'navigate') {
-        navCtrl.renderPins(true);
+        navCtrl.renderPins();
         navCtrl.focusBuilding(state.navActiveIdx, false);
         renderNavHudOnly();
       }
@@ -766,12 +797,10 @@ function computeBagRows(clients, dayIdx = getTodayIndex()) {
       }
     }
     if (isMondeActiveOnDay(c, dayIdx)) totals.monde += Number(c.monde_qty) || 0;
-    if (isMagActiveOnDay(c, dayIdx, null)) {
-      getClientMagArray(c).forEach((m) => {
-        const label = canonicalPubLabel(m.name);
-        totals[label] = (totals[label] || 0) + (Number(m.qty) || 1);
-      });
-    }
+    getActiveMagsForDay(c, dayIdx, null).forEach((m) => {
+      const label = canonicalPubLabel(m.name);
+      totals[label] = (totals[label] || 0) + (Number(m.qty) || 1);
+    });
   });
 
   return PUB_CATALOG.filter((p) => p.key !== 'ici' || totals.ici > 0).map((item) => ({
@@ -1007,8 +1036,8 @@ function renderNavAndHeader() {
   document.getElementById('wakeLockBtn').style.display = showWake ? 'inline-flex' : 'none';
   document.getElementById('wakeLockBtn').classList.toggle('wake-on', state.wakeLockEnabled);
   document.getElementById('addClientBtn').style.display = isClients && state.activeRoute ? 'inline-flex' : 'none';
-  document.getElementById('reorderToggleBtn').style.display = isClients && state.activeRoute ? 'inline-flex' : 'none';
-  document.getElementById('reorderToggleBtn').classList.toggle('active', state.reorderMode);
+  document.getElementById('editModeBtn').style.display = isClients && state.activeRoute ? 'inline-flex' : 'none';
+  document.getElementById('editModeBtn').classList.toggle('active', state.editMode);
 }
 
 function render(animate = false) {
@@ -1377,13 +1406,7 @@ function renderNavigateShell() {
         <div id="navTurnBanner" style="display:none;"></div>
       </div>
       <div id="navOfflineCompass" class="offline-compass" style="display:none;"></div>
-      <button id="navRecenterBtn" class="map-locate-btn locate-idle pressable" type="button" aria-label="Locate / Re-centre">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3.2"/>
-          <path d="M12 2v3.2M12 18.8V22M2 12h3.2M18.8 12H22"/>
-          <circle cx="12" cy="12" r="7.5" stroke-opacity="0.45"/>
-        </svg>
-      </button>
+      <button id="navRecenterBtn" class="map-recenter-pill pressable" type="button" style="display:none;" aria-label="Re-centre map">▲ Re-centre</button>
       <div id="navBottomCarousel" class="nav-bottom-carousel"></div>
     </div>
   `;
@@ -1399,9 +1422,9 @@ function renderNavHudOnly() {
   const todayClients = getClientsForDay(getTodayIndex());
   const groups = groupClientsByBuilding(todayClients);
   const passedStops = groups
-    .slice(0, state.navActiveIdx)
+    .slice(0, Math.min(state.navActiveIdx, groups.length))
     .reduce((sum, g) => sum + g.clients.length, 0);
-  const remainingKm = computeRouteDistanceKm(groups.slice(state.navActiveIdx));
+  const remainingKm = computeRouteDistanceKm(groups.slice(Math.min(state.navActiveIdx, groups.length)));
 
   bar.innerHTML = `
     <span>${passedStops} of ${todayClients.length} stops · ${remainingKm} km left</span>
@@ -1411,11 +1434,7 @@ function renderNavHudOnly() {
   `;
 
   if (recenterBtn) {
-    if (state.navHud.hasGps) {
-      recenterBtn.className = `map-locate-btn pressable ${state.navHud.isPannedAway ? 'locate-panned' : 'locate-locked'}`;
-    } else {
-      recenterBtn.className = 'map-locate-btn locate-idle pressable';
-    }
+    recenterBtn.style.display = state.navHud.showRecenter ? 'inline-flex' : 'none';
   }
 
   if (turnBanner) {
@@ -1485,12 +1504,36 @@ function observeNavCardHeight() {
   }
 }
 
+function renderFinishRouteCardHtml(totalGroups, isCurrent) {
+  const todayClients = getClientsForDay(getTodayIndex());
+  const missedCount = getMissedClientsToday().length;
+  return `
+    <div class="bldg-card finish-route-card" ${isCurrent ? 'id="activeBldgCard"' : ''}>
+      <div class="bldg-nav-row">
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navPrevBldgBtn"' : ''} type="button" aria-label="Previous stop" ${totalGroups === 0 ? 'disabled' : ''}>‹</button>
+        <button class="bldg-stop-trigger pressable" ${isCurrent ? 'id="navStopCounterBtn"' : ''} type="button">
+          End of Route · ${totalGroups} stops
+        </button>
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navNextBldgBtn"' : ''} type="button" aria-label="Next stop" disabled>›</button>
+      </div>
+      <div class="finish-route-body">
+        <div class="finish-route-title">${escapeHtml(t().finishRoute)}</div>
+        <div class="finish-route-sub">${todayClients.length} clients · ${escapeHtml(t().missedTodayMeta(missedCount))}</div>
+        <button class="bldg-finish-btn pressable" ${isCurrent ? 'id="navFinishRouteBtn"' : ''} type="button">${escapeHtml(t().finishRoute)}</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
+  if (idx === totalGroups) return renderFinishRouteCardHtml(totalGroups, isCurrent);
   if (!g) return `<div class="bldg-card-spacer"></div>`;
   const anyMag = g.clients.some((c) => isMagActiveOnDay(c, todayIdx, null));
   const anyMonde = g.clients.some((c) => isMondeActiveOnDay(c, todayIdx));
   const variant = anyMag && anyMonde ? 'card-monde-mag' : anyMag ? 'card-mag' : '';
   const door = cleanDoorCode(g.door_code);
+  const mapsUrl = buildDirectionsUrl(g);
+  const mapsSvg = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
 
   const multiCls = g.clients.length > 1 ? 'multi-client' : '';
   return `
@@ -1500,7 +1543,7 @@ function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
         <button class="bldg-stop-trigger pressable" ${isCurrent ? 'id="navStopCounterBtn"' : ''} type="button">
           Stop ${idx + 1} / ${totalGroups}${g.clients.length > 1 ? ` · ${g.clients.length} clients` : ''}
         </button>
-        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navNextBldgBtn"' : ''} type="button" aria-label="Next stop" ${idx >= totalGroups - 1 ? 'disabled' : ''}>›</button>
+        <button class="bldg-chev-btn pressable" ${isCurrent ? 'id="navNextBldgBtn"' : ''} type="button" aria-label="Next stop" ${idx >= totalGroups ? 'disabled' : ''}>›</button>
       </div>
       <div class="card-street-row">
         ${g.number ? `<span class="house-badge">${escapeHtml(g.number)}</span>` : ''}
@@ -1532,6 +1575,7 @@ function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
                     ? `<button class="bldg-action-btn pressable" data-nav-unmiss="${escapeHtml(c.id)}" type="button">Undo Not Delivered</button>`
                     : `<button class="bldg-action-btn missed pressable" data-nav-missed="${escapeHtml(c.id)}" type="button">Not Delivered</button>`
                 }
+                <a class="bldg-maps-btn pressable" href="${mapsUrl}" target="_blank" rel="noopener noreferrer" aria-label="Directions in Google Maps" title="Google Maps">${mapsSvg}</a>
               </div>
             </div>
           `;
@@ -1541,14 +1585,26 @@ function renderSingleBldgCardHtml(g, idx, totalGroups, todayIdx, isCurrent) {
   `;
 }
 
-function animateCarouselStep(delta) {
+function animateCarouselStep(delta, opts = {}) {
   if (carouselAnimating) return;
   const groups = groupClientsByBuilding(getClientsForDay(getTodayIndex()));
+  const maxIdx = groups.length; // Final slot is the Finish Route card
   const nextIdx = state.navActiveIdx + delta;
-  if (nextIdx < 0 || nextIdx >= groups.length) return;
+  if (nextIdx < 0 || nextIdx > maxIdx) return;
   const track = document.getElementById('navCarouselTrack');
+  const commit = () => {
+    if (opts.isAuto) {
+      navCtrl.focusBuilding(nextIdx, true);
+      state.navActiveIdx = nextIdx;
+      saveTodayNavIdx(nextIdx);
+      renderNavCarouselOnly();
+      renderNavHudOnly();
+    } else {
+      navCtrl.manualSelect(nextIdx);
+    }
+  };
   if (!track) {
-    navCtrl.manualSelect(nextIdx);
+    commit();
     return;
   }
   carouselAnimating = true;
@@ -1557,7 +1613,7 @@ function animateCarouselStep(delta) {
   track.style.transform = delta > 0 ? 'translate3d(-66.666667%, 0, 0)' : 'translate3d(0%, 0, 0)';
   setTimeout(() => {
     carouselAnimating = false;
-    navCtrl.manualSelect(nextIdx);
+    commit();
   }, 285);
 }
 
@@ -1573,16 +1629,20 @@ function renderNavCarouselOnly() {
     return;
   }
 
-  state.navActiveIdx = Math.max(0, Math.min(groups.length - 1, state.navActiveIdx));
-  const prevG = state.navActiveIdx > 0 ? groups[state.navActiveIdx - 1] : null;
-  const currG = groups[state.navActiveIdx];
-  const nextG = state.navActiveIdx < groups.length - 1 ? groups[state.navActiveIdx + 1] : null;
+  // Indices 0..groups.length-1 are stops; index groups.length is Finish Route card
+  state.navActiveIdx = Math.max(0, Math.min(groups.length, state.navActiveIdx));
+  const prevIdx = state.navActiveIdx - 1;
+  const currIdx = state.navActiveIdx;
+  const nextIdx = state.navActiveIdx + 1;
+  const prevG = prevIdx >= 0 && prevIdx < groups.length ? groups[prevIdx] : null;
+  const currG = currIdx < groups.length ? groups[currIdx] : null;
+  const nextG = nextIdx < groups.length ? groups[nextIdx] : null;
 
   wrap.innerHTML = `
     <div id="navCarouselTrack" class="nav-carousel-track">
-      <div class="nav-carousel-slot">${renderSingleBldgCardHtml(prevG, state.navActiveIdx - 1, groups.length, todayIdx, false)}</div>
-      <div class="nav-carousel-slot is-current">${renderSingleBldgCardHtml(currG, state.navActiveIdx, groups.length, todayIdx, true)}</div>
-      <div class="nav-carousel-slot">${renderSingleBldgCardHtml(nextG, state.navActiveIdx + 1, groups.length, todayIdx, false)}</div>
+      <div class="nav-carousel-slot">${prevIdx >= 0 ? renderSingleBldgCardHtml(prevG, prevIdx, groups.length, todayIdx, false) : '<div class="bldg-card-spacer"></div>'}</div>
+      <div class="nav-carousel-slot is-current">${renderSingleBldgCardHtml(currG, currIdx, groups.length, todayIdx, true)}</div>
+      <div class="nav-carousel-slot">${nextIdx <= groups.length ? renderSingleBldgCardHtml(nextG, nextIdx, groups.length, todayIdx, false) : '<div class="bldg-card-spacer"></div>'}</div>
     </div>
   `;
   observeNavCardHeight();
@@ -1641,7 +1701,6 @@ function renderClientsDynamicOnly() {
 function renderClientsCardsHtml(animate) {
   const news = getNewClients();
   const list = getVisibleClientsList();
-  const missedCount = getMissedClientsToday().length;
 
   const newZoneHtml = news.length
     ? `<div class="new-clients-zone">
@@ -1658,13 +1717,6 @@ function renderClientsCardsHtml(animate) {
     ? list.map((c, idx) => renderClientCardHtml(c, false, animate && idx < 12 ? idx : -1)).join('')
     : `<div class="empty-state">${escapeHtml(t().noStops)}</div>`;
 
-  const finishCardHtml = list.length
-    ? `<div class="finish-tour-card">
-        <div class="finish-tour-meta">${escapeHtml(t().finishCardSub(missedCount))}</div>
-        <button class="finish-btn pressable" id="finishTourBtn">${escapeHtml(t().finishTour)}</button>
-      </div>`
-    : '';
-
   return `
     ${newZoneHtml}
     <div class="section-head">
@@ -1672,8 +1724,14 @@ function renderClientsCardsHtml(animate) {
       <span>${escapeHtml(t().stopsCount(list.length))}</span>
     </div>
     <div id="routeList" class="cards-list">${cardsHtml}</div>
-    ${finishCardHtml}
   `;
+}
+
+function formatDaysReadable(daysStr) {
+  const mask = parseDaysMask(daysStr);
+  if (mask.every(Boolean)) return 'Mon–Sun';
+  const labels = t().daysShort;
+  return labels.filter((_, i) => mask[i]).join(' · ') || '—';
 }
 
 function renderClientCardHtml(client, isNewSection, staggerIdx) {
@@ -1697,7 +1755,8 @@ function renderClientCardHtml(client, isNewSection, staggerIdx) {
       ]
     : getClientPills(client, state.selectedDay, state.activeBatchFilter);
 
-  const showHandle = isNewSection || state.reorderMode;
+  const showHandle = isNewSection || state.editMode;
+  const isExpanded = !state.editMode && state.expandedClientId === client.id;
   const doorCode = cleanDoorCode(client.door_code);
   const isBiz = BUSINESS_REGEX.test(normalizeStr(client.name));
   const staggerAttr = staggerIdx >= 0 ? `style="animation-delay:${staggerIdx * 18}ms"` : '';
@@ -1706,15 +1765,32 @@ function renderClientCardHtml(client, isNewSection, staggerIdx) {
   const personSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
   const buildingSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg>`;
   const keySvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5L19 11"/></svg>`;
-  const pinSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+
+  const detailRows = [];
+  if (doorCode) detailRows.push(`<div><span>Door Code</span><strong>${escapeHtml(doorCode)}</strong></div>`);
+  if (client.note) detailRows.push(`<div><span>Note</span><strong>${escapeHtml(client.note)}</strong></div>`);
+  if (client.subscriber_id) detailRows.push(`<div><span>Subscriber ID</span><strong>${escapeHtml(client.subscriber_id)}</strong></div>`);
+  if (Number(client.er_qty) > 0) detailRows.push(`<div><span>ER Schedule</span><strong>${escapeHtml(formatDaysReadable(client.days))}</strong></div>`);
+  if (Number(client.monde_qty) > 0) detailRows.push(`<div><span>Le Monde</span><strong>${escapeHtml(formatDaysReadable(client.monde_days || client.days))}</strong></div>`);
+  const allMagsStr = formatMagazinesToString(client.magazines);
+  if (allMagsStr) {
+    detailRows.push(`<div><span>Magazines</span><strong>${escapeHtml(allMagsStr)}${client.mag_day ? ` (${escapeHtml(client.mag_day)})` : ''}</strong></div>`);
+  }
+
+  const expandedHtml = isExpanded
+    ? `<div class="client-inline-details">
+        ${detailRows.length ? detailRows.join('') : '<div class="detail-empty">No extra details.</div>'}
+        ${client.street || client.number ? `<a class="inline-maps-link pressable" href="${buildMapsUrl(client)}" target="_blank" rel="noopener noreferrer">Open in Maps ↗</a>` : ''}
+      </div>`
+    : '';
 
   return `
     <div class="swipe-wrapper ${staggerCls}" ${staggerAttr} data-id="${escapeHtml(client.id)}" data-new="${isNewSection ? '1' : '0'}">
       <div class="swipe-bg">
-        <span class="swipe-bg-edit">✎ ${escapeHtml(t().swipeEdit)}</span>
+        <span></span>
         <span class="swipe-bg-missed">${escapeHtml(t().swipeMissed)} ✕</span>
       </div>
-      <div class="client-card ${cardVariant} ${st === 'missed' ? 'is-missed' : st === 'delivered' ? 'is-delivered' : ''}" data-card-id="${escapeHtml(client.id)}">
+      <div class="client-card ${cardVariant} ${st === 'missed' ? 'is-missed' : st === 'delivered' ? 'is-delivered' : ''} ${state.editMode ? 'edit-mode-card' : ''} ${isExpanded ? 'is-expanded' : ''}" data-card-id="${escapeHtml(client.id)}">
         <div class="card-street-row">
           ${client.number ? `<span class="house-badge">${escapeHtml(client.number)}</span>` : ''}
           <span class="street-pill">${escapeHtml(client.street || '—')}</span>
@@ -1739,6 +1815,7 @@ function renderClientCardHtml(client, isNewSection, staggerIdx) {
         </div>
         ${client.email_alert ? `<div class="inline-alert-bar">⚠ ${escapeHtml(client.email_alert)}</div>` : ''}
         <div class="pills-row">${pills.map((p) => renderPubPillHtml(p.label, p.qty, p.cls)).join('')}</div>
+        ${expandedHtml}
       </div>
     </div>
   `;
@@ -1766,7 +1843,7 @@ function renderMagsView() {
               .map((b) => {
                 const title = b.batch_type === 'thu' ? 'Thursday Magazines' : 'Monday Magazines';
                 const count = state.clients.filter(
-                  (c) => c.status === 'active' && String(c.mag_day || '').toLowerCase().includes(b.batch_type)
+                  (c) => c.status === 'active' && isMagActiveOnDay(c, getTodayIndex(), b.batch_type)
                 ).length;
                 const isDone = b.status === 'delivered';
                 const isPostponed = b.status === 'postponed';
@@ -1853,9 +1930,6 @@ function renderSettingsView() {
     ? `<img src="${safePhoto}" alt="Profile" />`
     : `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>`;
 
-  const cfg = window.APP_CONFIG || {};
-  const slug = state.activeRoute && state.activeRoute.inbound_slug ? state.activeRoute.inbound_slug : '';
-  const relayEmail = slug ? `${cfg.RELAY_EMAIL_BASE || 'jack.thomson2801'}+${slug}@${cfg.RELAY_EMAIL_DOMAIN || 'gmail.com'}` : '';
   const curMapStyle = navCtrl.styleKey || 'dark';
 
   return `
@@ -1931,16 +2005,7 @@ function renderSettingsView() {
             state.activeRoute
               ? `<section class="dash-card">
                   <h2 class="sheet-title">Active Route: ${escapeHtml(state.activeRoute.name)}</h2>
-                  <p class="sheet-sub">Forward daily depot emails to your route relay address, or paste an email / import CSV directly.</p>
-                  ${
-                    relayEmail
-                      ? `<label class="field-label">Inbound Relay Email</label>
-                         <div class="copy-box">
-                           <code id="relayEmailCode">${escapeHtml(relayEmail)}</code>
-                           <button id="copyRelayBtn" class="small-btn pressable" type="button">Copy</button>
-                         </div>`
-                      : ''
-                  }
+                  <p class="sheet-sub">Paste a daily depot email or import clients via CSV directly into this route.</p>
                   <div class="sheet-footer">
                     <button id="openPasteEmailBtn" class="btn pressable" type="button">Paste Email</button>
                     <button id="openCsvImportBtn" class="btn primary pressable" type="button">Import CSV</button>
@@ -2113,7 +2178,7 @@ function unmissClientToday(clientId) {
   if (state.activeTab === 'navigate') {
     renderNavCarouselOnly();
     renderNavHudOnly();
-    navCtrl.renderPins(false);
+    navCtrl.renderPins();
   } else render(false);
 
   showToast(t().undone, {
@@ -2128,7 +2193,7 @@ function unmissClientToday(clientId) {
       if (state.activeTab === 'navigate') {
         renderNavCarouselOnly();
         renderNavHudOnly();
-        navCtrl.renderPins(false);
+        navCtrl.renderPins();
       } else render(false);
     },
   });
@@ -2218,7 +2283,7 @@ function confirmMissed() {
   if (state.activeTab === 'navigate') {
     renderNavCarouselOnly();
     renderNavHudOnly();
-    navCtrl.renderPins(false);
+    navCtrl.renderPins();
   } else {
     render(false);
   }
@@ -2302,6 +2367,13 @@ async function saveClientFromModal() {
     if (geo) coords = geo;
   }
 
+  const parsedMags = formatMagazinesForDb(document.getElementById('cMagazines').value.trim());
+  let magDay = document.getElementById('cMagDay').value.trim();
+  if (!magDay && parsedMags.some((m) => m.day)) {
+    const uniq = Array.from(new Set(parsedMags.flatMap((m) => parseMagDayTokens(m.day))));
+    magDay = uniq.map((d) => d.charAt(0).toUpperCase() + d.slice(1)).join(',');
+  }
+
   const fields = {
     number,
     door_code: document.getElementById('cDoorCode').value.trim(),
@@ -2314,8 +2386,8 @@ async function saveClientFromModal() {
     er_edition: document.getElementById('cErEdition').value.trim(),
     days: document.getElementById('cDays').value.trim().toUpperCase() || 'LMMJVSD',
     monde_days: document.getElementById('cMondeDays').value.trim().toUpperCase(),
-    magazines: formatMagazinesForDb(document.getElementById('cMagazines').value.trim()),
-    mag_day: document.getElementById('cMagDay').value.trim(),
+    magazines: parsedMags,
+    mag_day: magDay,
     lat: coords.lat,
     lng: coords.lng,
   };
@@ -2366,28 +2438,7 @@ function stopEditingClient() {
   });
 }
 
-function openFinishModal() {
-  const missed = getMissedClientsToday();
-  document.getElementById('finishTitle').textContent = t().finishTitle;
-  document.getElementById('finishCancelBtn').textContent = t().cancel;
-  document.getElementById('finishConfirmBtn').textContent = t().confirmFinish;
-  const listEl = document.getElementById('finishMissedList');
-  if (!missed.length) {
-    document.getElementById('finishSummaryText').textContent = t().finishZero;
-    listEl.innerHTML = '';
-  } else {
-    document.getElementById('finishSummaryText').textContent = t().finishSome(missed.length);
-    listEl.innerHTML = missed
-      .map((m) => {
-        const c = state.clients.find((x) => x.id === m.client_id);
-        return `<div class="msg-item"><strong>${escapeHtml(c ? formatAddress(c) : '')}</strong> · ${escapeHtml(c ? c.name : '')}<br/><span style="color:#FCA5A5;font-size:12.5px;">${escapeHtml(m.reason || m.issue_type)}</span></div>`;
-      })
-      .join('');
-  }
-  openModal('finishModal');
-}
-
-async function confirmFinishTour() {
+async function finishRouteImmediately() {
   const todayClients = getClientsForDay(getTodayIndex());
   const missedCount = getMissedClientsToday().length;
   const completedCount = Math.max(0, todayClients.length - missedCount);
@@ -2409,7 +2460,6 @@ async function confirmFinishTour() {
 
   state.routeSession = sess;
   persistCurrentCache();
-  closeModal('finishModal');
   setTab('home');
   showToast(t().tourLogged);
   await mutateOrQueue({ type: 'upsertSession', payload: sess });
@@ -2478,8 +2528,6 @@ function renderStopsDrawerContents() {
       return normalizeStr(`${g.number} ${g.street} ${g.clients.map((c) => c.name).join(' ')}`).includes(q);
     });
 
-  const dirSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
-
   listEl.innerHTML = filtered.length
     ? filtered
         .map(({ g, idx }) => {
@@ -2492,7 +2540,6 @@ function renderStopsDrawerContents() {
                 <div class="stop-row-addr">${escapeHtml(formatAddress(g))}${isMissed ? '<span class="stop-missed-dot" title="Not Delivered"></span>' : ''}</div>
                 <div class="stop-row-clients">${escapeHtml(g.clients.map((c) => c.name).join(', '))}</div>
               </div>
-              <a class="stop-maps-btn pressable" href="${buildDirectionsUrl(g)}" target="_blank" rel="noopener noreferrer" data-stop-maps="1" aria-label="Directions in Google Maps" title="Google Maps">${dirSvg}</a>
             </div>
           `;
         })
@@ -2663,6 +2710,7 @@ document.getElementById('csvRunBtn').addEventListener('click', async () => {
  * SMOOTH 60FPS SWIPE (rAF + translate3d) + TAB SWIPE OWNERSHIP + CAROUSEL SWIPE
  * ========================================================================== */
 let swipeState = null;
+let lastClientSwipeTs = 0;
 
 function resetCardSwipe(s) {
   if (!s || !s.card) return;
@@ -2795,8 +2843,11 @@ document.addEventListener(
         const maxDrag = swipeState.viewportW || 360;
         clamped = Math.max(-maxDrag, Math.min(maxDrag, dx));
         const atStart = state.navActiveIdx === 0 && clamped > 0;
-        const atEnd = state.navActiveIdx >= groups.length - 1 && clamped < 0;
+        const atEnd = state.navActiveIdx >= groups.length && clamped < 0;
         if (atStart || atEnd) clamped = Math.round(clamped * 0.28);
+      } else if (swipeState.kind === 'client') {
+        // Only allow swipe-left (Missed) on client cards; Edit is handled via Edit mode
+        clamped = Math.max(-140, Math.min(0, dx));
       } else {
         clamped = Math.max(-140, Math.min(140, dx));
       }
@@ -2848,7 +2899,7 @@ function finishSwipe() {
     const threshold = (s.viewportW || 360) * 0.2;
     const shouldAdvance = !s.cancelled && s.locked && (Math.abs(s.dx) > threshold || (Math.abs(s.dx) > 35 && velocity > 0.45));
 
-    if (shouldAdvance && s.dx < 0 && state.navActiveIdx < groups.length - 1) {
+    if (shouldAdvance && s.dx < 0 && state.navActiveIdx < groups.length) {
       animateCarouselStep(1);
     } else if (shouldAdvance && s.dx > 0 && state.navActiveIdx > 0) {
       animateCarouselStep(-1);
@@ -2862,8 +2913,8 @@ function finishSwipe() {
 
   if (!s.cancelled && s.locked && Math.abs(s.dx) > Math.abs(s.dy) * 2) {
     if (s.kind === 'client') {
+      lastClientSwipeTs = Date.now();
       if (s.dx < -90) openMissedModal(s.id);
-      else if (s.dx > 90) openClientModal(s.id);
     } else if (s.kind === 'wallet') {
       const label = s.batchType === 'thu' ? 'Thursday Magazines' : 'Monday Magazines';
       if (s.dx < -90) {
@@ -3069,10 +3120,6 @@ document.addEventListener('click', async (e) => {
     await startOrResumeSession();
     return;
   }
-  if (e.target.closest('[data-open-clients]')) {
-    setTab('clients', { day: getTodayIndex(), batchFilter: null });
-    return;
-  }
   if (e.target.closest('[data-goto-settings]')) {
     setTab('settings');
     return;
@@ -3111,6 +3158,7 @@ document.addEventListener('click', async (e) => {
   }
   if (e.target.id === 'navPrevBldgBtn') { animateCarouselStep(-1); return; }
   if (e.target.id === 'navNextBldgBtn') { animateCarouselStep(1); return; }
+  if (e.target.id === 'navFinishRouteBtn') { await finishRouteImmediately(); return; }
   if (e.target.closest('#navRecenterBtn')) { navCtrl.recenter(); return; }
   if (e.target.closest('#navStopsDrawerBtn') || e.target.closest('#navStopCounterBtn')) { openStopsDrawer(); return; }
 
@@ -3121,7 +3169,6 @@ document.addEventListener('click', async (e) => {
 
   const drawerPub = e.target.closest('[data-drawer-pub]');
   if (drawerPub) { state.stopsDrawerPub = drawerPub.dataset.drawerPub; renderStopsDrawerContents(); return; }
-  if (e.target.closest('[data-stop-maps]')) { e.stopPropagation(); return; }
   const jumpBldg = e.target.closest('[data-jump-bldg]');
   if (jumpBldg) {
     closeModal('stopsDrawerModal');
@@ -3162,7 +3209,18 @@ document.addEventListener('click', async (e) => {
 
   const placeBtn = e.target.closest('[data-place-id]');
   if (placeBtn) { e.stopPropagation(); openPlaceModal(placeBtn.dataset.placeId); return; }
-  if (e.target.id === 'finishTourBtn') { openFinishModal(); return; }
+
+  const clientCardTap = e.target.closest('.client-card[data-card-id]');
+  if (clientCardTap && !e.target.closest('a, button, .drag-handle') && Date.now() - lastClientSwipeTs > 300) {
+    const cid = clientCardTap.dataset.cardId;
+    if (state.editMode) {
+      openClientModal(cid);
+    } else {
+      state.expandedClientId = state.expandedClientId === cid ? null : cid;
+      renderClientsDynamicOnly();
+    }
+    return;
+  }
 
   const reasonBtn = e.target.closest('.reason-btn');
   if (reasonBtn) {
@@ -3194,14 +3252,6 @@ document.addEventListener('click', async (e) => {
     saveProfile();
     renderNavAndHeader();
     showToast(t().profileSaved);
-    return;
-  }
-  if (e.target.id === 'copyRelayBtn') {
-    const code = document.getElementById('relayEmailCode');
-    if (code && navigator.clipboard) {
-      await navigator.clipboard.writeText(code.textContent);
-      showToast('Relay email copied!');
-    }
     return;
   }
   if (e.target.id === 'openPasteEmailBtn') {
@@ -3314,9 +3364,10 @@ document.getElementById('stopsDrawerSearch').addEventListener('input', (e) => {
 
 document.getElementById('wakeLockBtn').addEventListener('click', toggleWakeLock);
 document.getElementById('addClientBtn').addEventListener('click', () => openClientModal(null));
-document.getElementById('reorderToggleBtn').addEventListener('click', () => {
-  state.reorderMode = !state.reorderMode;
-  showToast(state.reorderMode ? t().reorderOn : t().reorderOff);
+document.getElementById('editModeBtn').addEventListener('click', () => {
+  state.editMode = !state.editMode;
+  if (state.editMode) state.expandedClientId = null;
+  showToast(state.editMode ? t().editModeOn : t().editModeOff);
   render(false);
 });
 document.getElementById('syncBtn').addEventListener('click', () => loadActiveRoute(false, false));
@@ -3326,8 +3377,6 @@ document.getElementById('missedConfirmBtn').addEventListener('click', confirmMis
 document.getElementById('clientCancelBtn').addEventListener('click', () => closeModal('clientModal'));
 document.getElementById('clientSaveBtn').addEventListener('click', saveClientFromModal);
 document.getElementById('stopClientBtn').addEventListener('click', stopEditingClient);
-document.getElementById('finishCancelBtn').addEventListener('click', () => closeModal('finishModal'));
-document.getElementById('finishConfirmBtn').addEventListener('click', confirmFinishTour);
 document.getElementById('placeCancelBtn').addEventListener('click', () => closeModal('placeModal'));
 document.getElementById('placeConfirmBtn').addEventListener('click', () => {
   const idx = Number(document.getElementById('placeSelect').value) || 0;

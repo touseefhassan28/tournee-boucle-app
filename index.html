@@ -39,9 +39,9 @@
             <path d="M12 5v14M5 12h14"/>
           </svg>
         </button>
-        <button id="reorderToggleBtn" class="icon-btn pressable" style="display:none;" title="Reorder route" aria-label="Reorder route">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+        <button id="editModeBtn" class="icon-btn pressable" style="display:none;" title="Edit & reorder clients" aria-label="Edit and reorder clients">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
           </svg>
         </button>
         <button id="syncBtn" class="icon-btn pressable" title="Sync now" aria-label="Sync now">
@@ -171,8 +171,8 @@
 
       <div class="form-grid-2">
         <div>
-          <label class="field-label" for="cMagazines">Magazines (Name:Qty)</label>
-          <input id="cMagazines" class="text-input" type="text" placeholder="TV7:1, Elle:1" />
+          <label class="field-label" for="cMagazines">Magazines (Name:Qty[:Day])</label>
+          <input id="cMagazines" class="text-input" type="text" placeholder="TV7:1:Mon, Paris Match:1:Thu" />
         </div>
         <div>
           <label class="field-label" for="cMagDay">Mag Day (Mon/Thu)</label>
@@ -194,20 +194,6 @@
       <div class="sheet-footer">
         <button id="clientCancelBtn" class="btn pressable"></button>
         <button id="clientSaveBtn" class="btn primary pressable"></button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Finish Tour Modal -->
-  <div id="finishModal" class="modal-backdrop">
-    <div class="sheet">
-      <div class="sheet-handle"></div>
-      <h2 id="finishTitle" class="sheet-title"></h2>
-      <p id="finishSummaryText" class="sheet-sub"></p>
-      <div id="finishMissedList"></div>
-      <div class="sheet-footer">
-        <button id="finishCancelBtn" class="btn pressable"></button>
-        <button id="finishConfirmBtn" class="btn success pressable"></button>
       </div>
     </div>
   </div>

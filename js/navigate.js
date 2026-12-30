@@ -1,10 +1,17 @@
-// Live MapLibre GL JS + OpenFreeMap Navigate View with Ordered Route Polyline,
-// Smart Numbered Stop Pins, Auto-Hide Card on Map Pan/Zoom, Live GPS + ~25m Auto-Advance, & Offline Compass
+// Live MapLibre GL JS + OpenFreeMap Navigate View
+// - Crisp blue directional GPS arrow with low-pass/dead-zone heading filter
+// - Permanent native GeoJSON circle + symbol layers for all route stops
+// - Conditional ▲ Re-centre pill (only shown when panned/zoomed away from live GPS)
+// - Smart OSRM route caching keyed by today's date + stop coordinates signature
+// - Hysteresis proximity auto-advance (~38m) with smooth horizontal card slide
 
 const MAP_STYLES = {
   dark: 'https://tiles.openfreemap.org/styles/fiord',
   liberty: 'https://tiles.openfreemap.org/styles/liberty',
 };
+
+const OSRM_CACHE_KEY = 'tb_osrm_route_cache_v1';
+const EMPTY_FC = { type: 'FeatureCollection', features: [] };
 
 let maplibreglPromise = null;
 function loadMapLibre() {
@@ -12,6 +19,17 @@ function loadMapLibre() {
     maplibreglPromise = import('https://unpkg.com/maplibre-gl@^6.3.0/dist/maplibre-gl.mjs').catch(() => null);
   }
   return maplibreglPromise;
+}
+
+function getTodayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function normalizeAngleDelta(fromDeg, toDeg) {
+  let d = ((toDeg - fromDeg + 540) % 360) - 180;
+  if (d < -180) d += 360;
+  return d;
 }
 
 export function haversineMeters(lat1, lng1, lat2, lng2) {
@@ -104,25 +122,83 @@ export function groupClientsByBuilding(clients) {
   return groups;
 }
 
-const EMPTY_FC = { type: 'FeatureCollection', features: [] };
+function computeRouteSignature(groups) {
+  let hash = 2166136261;
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    const s = `${g.key}:${g.lat != null ? Number(g.lat).toFixed(5) : ''},${g.lng != null ? Number(g.lng).toFixed(5) : ''}|`;
+    for (let j = 0; j < s.length; j++) {
+      hash ^= s.charCodeAt(j);
+      hash = Math.imul(hash, 16777619);
+    }
+  }
+  return `${groups.length}_${(hash >>> 0).toString(36)}`;
+}
+
+function loadOsrmCache(expectedDate, expectedSig) {
+  try {
+    const raw = localStorage.getItem(OSRM_CACHE_KEY);
+    if (!raw) return { date: expectedDate, sig: expectedSig, legs: {} };
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.date === expectedDate && parsed.sig === expectedSig && parsed.legs) {
+      return parsed;
+    }
+  } catch {}
+  return { date: expectedDate, sig: expectedSig, legs: {} };
+}
+
+function saveOsrmCache(cacheObj) {
+  try {
+    // Keep cache compact (cap at 120 legs)
+    const keys = Object.keys(cacheObj.legs || {});
+    if (keys.length > 120) {
+      keys.slice(0, keys.length - 120).forEach((k) => delete cacheObj.legs[k]);
+    }
+    localStorage.setItem(OSRM_CACHE_KEY, JSON.stringify(cacheObj));
+  } catch {}
+}
+
+function minDistanceToLineMeters(lat, lng, coords) {
+  if (!Array.isArray(coords) || !coords.length) return Infinity;
+  let best = Infinity;
+  for (let i = 0; i < coords.length; i++) {
+    const pt = coords[i];
+    const d = haversineMeters(lat, lng, pt[1], pt[0]);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+function createDirectionalArrowElement() {
+  const wrap = document.createElement('div');
+  wrap.className = 'user-gps-arrow';
+  wrap.innerHTML = `
+    <span class="user-gps-pulse"></span>
+    <svg class="user-gps-arrow-svg" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M16 3L27.5 26.5L16 21.2L4.5 26.5L16 3Z" fill="#2563EB" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+    </svg>
+  `;
+  return wrap;
+}
 
 export class NavigateController {
   constructor(hooks) {
-    this.hooks = hooks; // { getGroups, getClientStatus, hasMagToday, getSettings, onSelectIndex, onSpeak, onUpdateHud, onMapInteracting }
+    // hooks: { getGroups, getClientStatus, hasMagToday, getSettings, onSelectIndex, onAutoAdvance, onSpeak, onUpdateHud, onMapInteracting }
+    this.hooks = hooks;
     this.map = null;
     this.containerEl = null;
     this.maplibregl = null;
-    this.markerMap = new Map(); // idx -> { marker, el }
-    this.markerRouteSig = '';
     this.userMarker = null;
     this.watchId = null;
-    this.currentPos = null; // { lat, lng, heading }
+    this.currentPos = null; // { lat, lng, heading, isMoving }
+    this.smoothedHeading = null;
     this.styleKey = localStorage.getItem('tb_map_style') || 'dark';
     this.mapUnavailable = false;
     this.activeIndex = 0;
     this.lastAutoSpokenKey = null;
     this.manualOverrideUntil = 0;
     this.isPannedAway = false;
+    this.isUserTouchingMap = false;
     this.activeTouchCount = 0;
     this.restoreCardTimer = null;
     this._onTouchStart = null;
@@ -130,28 +206,40 @@ export class NavigateController {
     this.turnCue = null;
     this.lastRouteFetch = { key: null, ts: 0, lat: null, lng: null };
     this.routeAbort = null;
+    this.lastCameraUpdateTs = 0;
+    this.lastHudEmitTs = 0;
+    this.proximityCandidate = null; // { idx, sinceTs }
+    this.lastAutoAdvanceTs = 0;
+    this._mapClickBound = false;
   }
 
   async mount(containerEl, activeIndex = 0) {
     this.containerEl = containerEl;
     this.activeIndex = activeIndex;
     this.isPannedAway = false;
+    this.isUserTouchingMap = false;
     this.activeTouchCount = 0;
+    this.proximityCandidate = null;
+    this._mapClickBound = false;
     this.startGps();
 
     const ml = await loadMapLibre();
-    if (!ml || !navigator.onLine) {
+    if (!ml) {
       this.mapUnavailable = true;
-      this.hooks.onUpdateHud(this.getHudState());
+      this.emitHud(true);
       return;
     }
     this.maplibregl = ml;
     this.mapUnavailable = false;
 
     const groups = this.hooks.getGroups();
-    const firstWithCoords = groups.find((g) => g.lat != null && g.lng != null);
+    const clampedIdx = Math.max(0, Math.min(groups.length - 1, activeIndex));
+    const initialGroup = groups[clampedIdx] || groups.find((g) => isValidCoord(g.lat, g.lng));
     const defaultCenter = (window.APP_CONFIG && window.APP_CONFIG.DEFAULT_CENTER) || [6.0241, 47.2378];
-    const center = firstWithCoords ? [firstWithCoords.lng, firstWithCoords.lat] : defaultCenter;
+    const center =
+      initialGroup && isValidCoord(initialGroup.lat, initialGroup.lng)
+        ? [Number(initialGroup.lng), Number(initialGroup.lat)]
+        : defaultCenter;
 
     if (this.map) {
       this.map.remove();
@@ -163,7 +251,7 @@ export class NavigateController {
         container: containerEl,
         style: MAP_STYLES[this.styleKey] || MAP_STYLES.dark,
         center,
-        zoom: (window.APP_CONFIG && window.APP_CONFIG.DEFAULT_ZOOM) || 15,
+        zoom: (window.APP_CONFIG && window.APP_CONFIG.DEFAULT_ZOOM) || 15.5,
         attributionControl: false,
       });
 
@@ -172,47 +260,79 @@ export class NavigateController {
       this.map.on('error', () => {
         if (!navigator.onLine) {
           this.mapUnavailable = true;
-          this.hooks.onUpdateHud(this.getHudState());
+          this.emitHud(true);
         }
       });
 
-      this.map.on('zoomend', () => {
-        this.renderPins(false);
+      this.map.on('dragstart', () => {
+        this.isUserTouchingMap = true;
+        this.setPannedAway(true);
+        this.hideCardForMapInteraction();
+      });
+
+      this.map.on('zoomstart', () => {
+        if (this.activeTouchCount > 0) {
+          this.isUserTouchingMap = true;
+          this.setPannedAway(true);
+        }
+        this.hideCardForMapInteraction();
       });
 
       this.map.on('moveend', () => {
+        this.isUserTouchingMap = this.activeTouchCount > 0;
         this.updatePannedAwayState();
         this.scheduleCardRestore();
       });
 
-      this.map.on('dragstart', () => this.hideCardForMapInteraction());
-      this.map.on('zoomstart', () => this.hideCardForMapInteraction());
-
       this.map.on('styledata', () => {
         this.ensureRouteLayers();
         this.updateRoutePolylines();
+        this.renderPins();
       });
 
       this.map.on('load', () => {
         this.ensureRouteLayers();
-        this.renderPins(true);
+        this.bindStopLayerClicks();
+        this.renderPins();
         this.focusBuilding(this.activeIndex, false);
       });
     } catch {
       this.mapUnavailable = true;
-      this.hooks.onUpdateHud(this.getHudState());
+      this.emitHud(true);
     }
+  }
+
+  bindStopLayerClicks() {
+    if (!this.map || this._mapClickBound) return;
+    this._mapClickBound = true;
+    this.map.on('click', (e) => {
+      if (!this.map || !this.map.getLayer('route-stops-circles')) return;
+      const pad = 14;
+      const bbox = [
+        [e.point.x - pad, e.point.y - pad],
+        [e.point.x + pad, e.point.y + pad],
+      ];
+      const features = this.map.queryRenderedFeatures(bbox, { layers: ['route-stops-circles'] });
+      if (features && features.length) {
+        const idx = Number(features[0].properties && features[0].properties.idx);
+        if (Number.isFinite(idx)) this.manualSelect(idx);
+      }
+    });
   }
 
   bindInteractionAutoHide(containerEl) {
     this.unbindInteractionAutoHide();
     this._onTouchStart = (ev) => {
       this.activeTouchCount = ev.touches ? ev.touches.length : 1;
+      this.isUserTouchingMap = true;
       this.hideCardForMapInteraction();
     };
     this._onTouchEnd = (ev) => {
       this.activeTouchCount = ev.touches ? ev.touches.length : 0;
-      if (this.activeTouchCount === 0) this.scheduleCardRestore();
+      if (this.activeTouchCount === 0) {
+        this.isUserTouchingMap = false;
+        this.scheduleCardRestore();
+      }
     };
     containerEl.addEventListener('touchstart', this._onTouchStart, { passive: true });
     containerEl.addEventListener('touchend', this._onTouchEnd, { passive: true });
@@ -260,7 +380,6 @@ export class NavigateController {
     }
     this.turnCue = null;
     this.stopGps();
-    this.clearMarkers();
     if (this.userMarker) {
       this.userMarker.remove();
       this.userMarker = null;
@@ -270,10 +389,7 @@ export class NavigateController {
       this.map = null;
     }
     this.containerEl = null;
-  }
-
-  toggleStyle() {
-    return this.setStyleKey(this.styleKey === 'dark' ? 'liberty' : 'dark');
+    this._mapClickBound = false;
   }
 
   setStyleKey(nextKey) {
@@ -286,10 +402,22 @@ export class NavigateController {
       this.map.once('styledata', () => {
         this.ensureRouteLayers();
         this.updateRoutePolylines();
-        this.renderPins(true);
+        this.renderPins();
       });
     }
     return this.styleKey;
+  }
+
+  detectStyleFont() {
+    try {
+      const style = this.map && this.map.getStyle();
+      const layers = (style && style.layers) || [];
+      for (let i = 0; i < layers.length; i++) {
+        const tf = layers[i].layout && layers[i].layout['text-font'];
+        if (Array.isArray(tf) && tf.length && typeof tf[0] === 'string') return tf;
+      }
+    } catch {}
+    return ['Noto Sans Bold'];
   }
 
   ensureRouteLayers() {
@@ -334,8 +462,83 @@ export class NavigateController {
           },
         });
       }
+
+      // Permanent GeoJSON stop dots + numbers (native WebGL layers, zero DOM marker thrash)
+      if (!this.map.getSource('route-stops')) {
+        this.map.addSource('route-stops', { type: 'geojson', data: EMPTY_FC });
+        this.map.addLayer({
+          id: 'route-stops-circles',
+          type: 'circle',
+          source: 'route-stops',
+          paint: {
+            'circle-radius': [
+              'match',
+              ['get', 'state'],
+              'active', 14,
+              'upcoming', 10,
+              6.5,
+            ],
+            'circle-color': [
+              'match',
+              ['get', 'state'],
+              'active', '#22D3EE',
+              'missed', '#EF4444',
+              'done', '#64748B',
+              'mag', '#A855F7',
+              'upcoming', '#1D4ED8',
+              '#3B82F6',
+            ],
+            'circle-stroke-color': '#FFFFFF',
+            'circle-stroke-width': [
+              'match',
+              ['get', 'state'],
+              'active', 2.8,
+              2,
+            ],
+            'circle-opacity': [
+              'match',
+              ['get', 'state'],
+              'done', 0.65,
+              1,
+            ],
+          },
+        });
+
+        this.map.addLayer({
+          id: 'route-stops-labels',
+          type: 'symbol',
+          source: 'route-stops',
+          layout: {
+            'text-field': ['get', 'label'],
+            'text-font': this.detectStyleFont(),
+            'text-size': [
+              'match',
+              ['get', 'state'],
+              'active', 12,
+              'upcoming', 10,
+              9,
+            ],
+            'text-allow-overlap': true,
+            'text-ignore-placement': true,
+          },
+          paint: {
+            'text-color': [
+              'match',
+              ['get', 'state'],
+              'active', '#18191A',
+              '#FFFFFF',
+            ],
+            'text-opacity': [
+              'case',
+              ['==', ['get', 'showNum'], 1],
+              1,
+              ['step', ['zoom'], 0, 15.5, 0.92],
+            ],
+          },
+        });
+      }
     } catch {
-      // Style still initializing; will retry on styledata / load
+      // Style still initializing; retried on styledata/load
     }
   }
 
@@ -345,29 +548,16 @@ export class NavigateController {
     if (!this.map.getSource('route-remaining')) return;
 
     const groups = this.hooks.getGroups();
+    const clampedIdx = Math.min(this.activeIndex, groups.length - 1);
     const passedCoords = [];
     const remainingCoords = [];
-    let skipped = 0;
 
     groups.forEach((g, idx) => {
-      if (!isValidCoord(g.lat, g.lng)) {
-        skipped++;
-        return;
-      }
-      const lat = Number(g.lat);
-      const lng = Number(g.lng);
-      if (lat < 20 && lng > 40) {
-        console.warn(`Navigate: possibly inverted coords on stop ${idx + 1} (${g.street}): [${lng}, ${lat}]`);
-      }
-      const pt = [lng, lat];
-      if (idx <= this.activeIndex) passedCoords.push(pt);
-      if (idx >= this.activeIndex) remainingCoords.push(pt);
+      if (!isValidCoord(g.lat, g.lng)) return;
+      const pt = [Number(g.lng), Number(g.lat)];
+      if (idx <= clampedIdx) passedCoords.push(pt);
+      if (idx >= clampedIdx) remainingCoords.push(pt);
     });
-
-    if (skipped > 0 && skipped === groups.length && !this._warnedNoCoords) {
-      this._warnedNoCoords = true;
-      console.warn(`Navigate: ${skipped}/${groups.length} stops have no lat/lng coordinates yet.`);
-    }
 
     const mkLine = (coords) =>
       coords.length >= 2
@@ -388,73 +578,54 @@ export class NavigateController {
     this.map.getSource('route-approach').setData(mkLine(approachCoords));
   }
 
-  clearMarkers() {
-    this.markerMap.forEach(({ marker }) => marker.remove());
-    this.markerMap.clear();
-    this.markerRouteSig = '';
-  }
-
-  applyMarkerClasses(el, g, idx) {
-    const anyMissed = g.clients.some((c) => this.hooks.getClientStatus(c.id) === 'missed');
-    const allDone = g.clients.every((c) => this.hooks.getClientStatus(c.id) === 'delivered');
-    const anyMag = g.clients.some((c) => this.hooks.hasMagToday(c));
-    const zoom = this.map ? this.map.getZoom() : 15;
-
-    const isActive = idx === this.activeIndex;
-    const isUpcoming = idx === this.activeIndex + 1 || idx === this.activeIndex + 2;
-    const showNumber = isActive || isUpcoming || zoom >= 15.5;
-
-    el.className = 'map-pin-marker';
-    if (isActive) el.classList.add('active');
-    else if (isUpcoming) el.classList.add('upcoming');
-    else if (!showNumber) el.classList.add('compact');
-
-    if (anyMissed) el.classList.add('missed');
-    else if (allDone || idx < this.activeIndex) el.classList.add('done');
-    else if (anyMag && !isActive) el.classList.add('mag');
-
-    el.textContent = showNumber ? String(idx + 1) : '';
-  }
-
-  renderPins(forceRebuild = false) {
-    if (!this.map || !this.maplibregl) return;
+  renderPins() {
+    if (!this.map) return;
+    this.ensureRouteLayers();
+    const src = this.map.getSource('route-stops');
+    if (!src) return;
 
     const groups = this.hooks.getGroups();
-    const sig = groups.map((g, i) => `${i}:${g.key}:${g.lat ?? ''},${g.lng ?? ''}`).join('|');
+    const features = [];
 
-    if (!forceRebuild && sig === this.markerRouteSig && this.markerMap.size > 0) {
-      groups.forEach((g, idx) => {
-        const entry = this.markerMap.get(idx);
-        if (entry) this.applyMarkerClasses(entry.el, g, idx);
-      });
-      this.updateRoutePolylines();
-      return;
-    }
-
-    this.clearMarkers();
-    this.markerRouteSig = sig;
-
+    // Push non-active stops first so the active stop renders on top
+    let activeFeature = null;
     groups.forEach((g, idx) => {
       if (!isValidCoord(g.lat, g.lng)) return;
-      const el = document.createElement('div');
-      this.applyMarkerClasses(el, g, idx);
+      const anyMissed = g.clients.some((c) => this.hooks.getClientStatus(c.id) === 'missed');
+      const allDone = g.clients.every((c) => this.hooks.getClientStatus(c.id) === 'delivered');
+      const anyMag = g.clients.some((c) => this.hooks.hasMagToday(c));
+      const isActive = idx === this.activeIndex;
+      const isUpcoming = idx === this.activeIndex + 1 || idx === this.activeIndex + 2;
 
-      el.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        this.manualSelect(idx);
-      });
+      let stopState = 'normal';
+      if (isActive) stopState = 'active';
+      else if (anyMissed) stopState = 'missed';
+      else if (allDone || idx < this.activeIndex) stopState = 'done';
+      else if (anyMag) stopState = 'mag';
+      else if (isUpcoming) stopState = 'upcoming';
 
-      const marker = new this.maplibregl.Marker({ element: el })
-        .setLngLat([Number(g.lng), Number(g.lat)])
-        .addTo(this.map);
-      this.markerMap.set(idx, { marker, el });
+      const feat = {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [Number(g.lng), Number(g.lat)] },
+        properties: {
+          idx,
+          label: String(idx + 1),
+          state: stopState,
+          showNum: isActive || isUpcoming ? 1 : 0,
+        },
+      };
+      if (isActive) activeFeature = feat;
+      else features.push(feat);
     });
+    if (activeFeature) features.push(activeFeature);
 
+    src.setData({ type: 'FeatureCollection', features });
     this.updateRoutePolylines();
   }
 
   manualSelect(idx) {
-    this.manualOverrideUntil = Date.now() + 25000; // Manual swipe/tap overrides auto-advance for 25s
+    this.manualOverrideUntil = Date.now() + 25000;
+    this.proximityCandidate = null;
     this.focusBuilding(idx, true);
     this.hooks.onSelectIndex(idx);
   }
@@ -462,51 +633,61 @@ export class NavigateController {
   focusBuilding(idx, animate = true) {
     const groups = this.hooks.getGroups();
     if (!groups.length) return;
-    this.activeIndex = Math.max(0, Math.min(groups.length - 1, idx));
-    const g = groups[this.activeIndex];
-    this.renderPins(false);
-    this.updateRoutePolylines();
+    // Allow idx === groups.length for the final "Finish Route" card
+    this.activeIndex = Math.max(0, Math.min(groups.length, idx));
+    const g = groups[Math.min(this.activeIndex, groups.length - 1)];
+    this.renderPins();
 
-    if (this.map && g && g.lat != null && g.lng != null) {
+    if (this.map && g && isValidCoord(g.lat, g.lng) && !this.isUserTouchingMap) {
       const settings = this.hooks.getSettings();
       const bearing =
-        settings.mapTurnsWithMe && this.currentPos && this.currentPos.heading != null
-          ? this.currentPos.heading
-          : 0;
-      const opts = { center: [g.lng, g.lat], zoom: Math.max(this.map.getZoom(), 16.5), bearing };
-      if (animate) this.map.easeTo({ ...opts, duration: 350 });
+        settings.mapTurnsWithMe && this.smoothedHeading != null ? this.smoothedHeading : 0;
+      const opts = {
+        center: [Number(g.lng), Number(g.lat)],
+        zoom: Math.max(this.map.getZoom(), 16.5),
+        bearing,
+      };
+      if (animate) this.map.easeTo({ ...opts, duration: 360 });
       else this.map.jumpTo(opts);
     }
     this.updatePannedAwayState();
     this.maybeFetchTurnByTurn();
-    this.hooks.onUpdateHud(this.getHudState());
+    this.emitHud(true);
+  }
+
+  setPannedAway(val) {
+    const next = Boolean(val);
+    if (next !== this.isPannedAway) {
+      this.isPannedAway = next;
+      this.emitHud(true);
+    }
   }
 
   updatePannedAwayState() {
     if (!this.map || !this.currentPos) {
-      this.isPannedAway = false;
+      this.setPannedAway(false);
       return;
     }
     const c = this.map.getCenter();
     const dist = haversineMeters(c.lat, c.lng, this.currentPos.lat, this.currentPos.lng);
-    const next = dist > 35;
-    if (next !== this.isPannedAway) {
-      this.isPannedAway = next;
-      this.hooks.onUpdateHud(this.getHudState());
-    }
+    this.setPannedAway(dist > 35);
   }
 
   recenter() {
     if (this.map && this.currentPos) {
       this.isPannedAway = false;
+      this.isUserTouchingMap = false;
       const settings = this.hooks.getSettings();
+      const bearing =
+        settings.mapTurnsWithMe && this.smoothedHeading != null ? this.smoothedHeading : 0;
       this.map.easeTo({
         center: [this.currentPos.lng, this.currentPos.lat],
         zoom: 17,
-        bearing: settings.mapTurnsWithMe && this.currentPos.heading != null ? this.currentPos.heading : 0,
-        duration: 350,
+        bearing,
+        duration: 380,
       });
-      this.hooks.onUpdateHud(this.getHudState());
+      this.lastCameraUpdateTs = Date.now();
+      this.emitHud(true);
     } else {
       this.focusBuilding(this.activeIndex, true);
     }
@@ -519,28 +700,73 @@ export class NavigateController {
         const { latitude: lat, longitude: lng, heading, speed } = pos.coords;
         const prevPos = this.currentPos;
         const movedFromPrev = prevPos ? haversineMeters(prevPos.lat, prevPos.lng, lat, lng) : 0;
-        const isMoving =
-          (Number.isFinite(speed) && speed >= 0.4) || movedFromPrev >= 2.5;
+        const isMoving = (Number.isFinite(speed) && speed >= 0.45) || movedFromPrev >= 2.8;
+
+        // Low-pass + dead-zone heading filter (prevents jitter & stationary flips)
+        let candidateHeading = null;
+        if (isMoving) {
+          if (Number.isFinite(heading) && heading >= 0) {
+            candidateHeading = heading % 360;
+          } else if (prevPos && movedFromPrev >= 3.0) {
+            candidateHeading = bearingDegrees(prevPos.lat, prevPos.lng, lat, lng);
+          }
+        }
+
+        if (candidateHeading !== null) {
+          if (this.smoothedHeading === null) {
+            this.smoothedHeading = candidateHeading;
+          } else {
+            const delta = normalizeAngleDelta(this.smoothedHeading, candidateHeading);
+            if (Math.abs(delta) >= 4) {
+              this.smoothedHeading = (this.smoothedHeading + delta * 0.35 + 360) % 360;
+            }
+          }
+        }
+
         this.currentPos = {
           lat,
           lng,
-          heading: Number.isFinite(heading) ? heading : null,
+          heading: this.smoothedHeading,
           isMoving,
         };
 
         if (this.map && this.maplibregl) {
           if (!this.userMarker) {
-            const dot = document.createElement('div');
-            dot.className = 'user-gps-dot';
-            this.userMarker = new this.maplibregl.Marker({ element: dot })
+            const el = createDirectionalArrowElement();
+            this.userMarker = new this.maplibregl.Marker({
+              element: el,
+              anchor: 'center',
+              rotationAlignment: 'map',
+            })
               .setLngLat([lng, lat])
               .addTo(this.map);
           } else {
             this.userMarker.setLngLat([lng, lat]);
           }
-          const settings = this.hooks.getSettings();
-          if (settings.mapTurnsWithMe && this.currentPos.heading != null) {
-            this.map.easeTo({ bearing: this.currentPos.heading, duration: 300 });
+          if (this.smoothedHeading !== null) {
+            this.userMarker.setRotation(this.smoothedHeading);
+          }
+
+          // Smooth throttled camera tracking — never fights user gestures
+          const now = Date.now();
+          if (!this.isUserTouchingMap && !this.isPannedAway && now - this.lastCameraUpdateTs >= 650) {
+            const settings = this.hooks.getSettings();
+            const targetBearing =
+              settings.mapTurnsWithMe && this.smoothedHeading !== null
+                ? this.smoothedHeading
+                : this.map.getBearing();
+            const bearingDiff = Math.abs(normalizeAngleDelta(this.map.getBearing(), targetBearing));
+            const center = this.map.getCenter();
+            const centerDrift = haversineMeters(center.lat, center.lng, lat, lng);
+            if (centerDrift >= 6 || (settings.mapTurnsWithMe && bearingDiff >= 5)) {
+              this.lastCameraUpdateTs = now;
+              this.map.easeTo({
+                center: [lng, lat],
+                bearing: targetBearing,
+                duration: 450,
+                essential: true,
+              });
+            }
           }
           this.updateRoutePolylines();
           this.updatePannedAwayState();
@@ -548,15 +774,15 @@ export class NavigateController {
 
         this.checkAutoAdvance();
         this.maybeFetchTurnByTurn();
-        this.hooks.onUpdateHud(this.getHudState());
+        this.emitHud(false);
       },
       () => {
-        // GPS denied or unavailable -> clear position & turn cue so banner auto-hides
         this.currentPos = null;
         this.turnCue = null;
-        this.hooks.onUpdateHud(this.getHudState());
+        this.isPannedAway = false;
+        this.emitHud(true);
       },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+      { enableHighAccuracy: true, maximumAge: 2500, timeout: 15000 }
     );
   }
 
@@ -569,31 +795,65 @@ export class NavigateController {
 
   checkAutoAdvance() {
     const settings = this.hooks.getSettings();
-    if (!settings.autoAdvance || !this.currentPos || Date.now() < this.manualOverrideUntil) return;
+    const now = Date.now();
+    if (!settings.autoAdvance || !this.currentPos || now < this.manualOverrideUntil) return;
 
     const groups = this.hooks.getGroups();
-    if (!groups.length) return;
+    if (!groups.length || this.activeIndex >= groups.length) return;
+
+    const activeGroup = groups[this.activeIndex];
+    const distToActive =
+      activeGroup && isValidCoord(activeGroup.lat, activeGroup.lng)
+        ? haversineMeters(this.currentPos.lat, this.currentPos.lng, Number(activeGroup.lat), Number(activeGroup.lng))
+        : Infinity;
+
+    // Spoken arrival for the current stop when arriving within 35m
+    if (settings.spokenArrivals && activeGroup && distToActive <= 35 && this.lastAutoSpokenKey !== activeGroup.key) {
+      this.lastAutoSpokenKey = activeGroup.key;
+      this.hooks.onSpeak(activeGroup);
+    }
+
+    // Look for nearest upcoming stop within ~38m with hysteresis + dwell guard
+    if (now - this.lastAutoAdvanceTs < 4500) return;
 
     let nearestIdx = -1;
     let nearestDist = Infinity;
-
-    groups.forEach((g, idx) => {
-      if (g.lat == null || g.lng == null) return;
-      if (idx < this.activeIndex) return;
-      const d = haversineMeters(this.currentPos.lat, this.currentPos.lng, g.lat, g.lng);
+    for (let idx = this.activeIndex + 1; idx < groups.length; idx++) {
+      const g = groups[idx];
+      if (!isValidCoord(g.lat, g.lng)) continue;
+      const d = haversineMeters(this.currentPos.lat, this.currentPos.lng, Number(g.lat), Number(g.lng));
       if (d < nearestDist) {
         nearestDist = d;
         nearestIdx = idx;
       }
-    });
+    }
 
-    if (nearestIdx !== -1 && nearestDist <= 25) {
+    // Must be within 38m AND meaningfully closer than current stop (prevents flip-flopping on same street)
+    const passesHysteresis =
+      nearestIdx !== -1 && nearestDist <= 38 && nearestDist + 8 < distToActive;
+
+    if (!passesHysteresis) {
+      this.proximityCandidate = null;
+      return;
+    }
+
+    if (!this.proximityCandidate || this.proximityCandidate.idx !== nearestIdx) {
+      this.proximityCandidate = { idx: nearestIdx, sinceTs: now };
+      return;
+    }
+
+    const dwellMs = now - this.proximityCandidate.sinceTs;
+    if (dwellMs >= 1600 || nearestDist <= 18) {
+      this.proximityCandidate = null;
+      this.lastAutoAdvanceTs = now;
       const target = groups[nearestIdx];
-      if (nearestIdx !== this.activeIndex) {
+      if (this.hooks.onAutoAdvance) {
+        this.hooks.onAutoAdvance(nearestIdx);
+      } else {
         this.focusBuilding(nearestIdx, true);
         this.hooks.onSelectIndex(nearestIdx);
       }
-      if (settings.spokenArrivals && this.lastAutoSpokenKey !== target.key) {
+      if (settings.spokenArrivals && target && this.lastAutoSpokenKey !== target.key) {
         this.lastAutoSpokenKey = target.key;
         this.hooks.onSpeak(target);
       }
@@ -603,50 +863,80 @@ export class NavigateController {
   async maybeFetchTurnByTurn() {
     const groups = this.hooks.getGroups();
     const active = groups[this.activeIndex] || null;
-    // Hide banner when GPS is unavailable, offline, stationary, or stop has no coords
-    if (!this.currentPos || !this.currentPos.isMoving || !navigator.onLine || !active || !isValidCoord(active.lat, active.lng)) {
+
+    if (
+      !this.currentPos ||
+      !this.currentPos.isMoving ||
+      !active ||
+      !isValidCoord(active.lat, active.lng)
+    ) {
       if (this.turnCue) {
         this.turnCue = null;
-        this.hooks.onUpdateHud(this.getHudState());
+        this.emitHud(true);
       }
       return;
     }
 
+    const reqKey = active.key;
+    if (this.turnCue && this.turnCue.stopKey !== reqKey) {
+      this.turnCue = null;
+      this.emitHud(true);
+    }
+
+    // 1. Check smart OSRM cache (date + ordered stop coords signature + off-route drift check)
+    const today = getTodayIso();
+    const sig = computeRouteSignature(groups);
+    const cache = loadOsrmCache(today, sig);
+    const cachedLeg = cache.legs && cache.legs[reqKey];
+    if (cachedLeg) {
+      const drift = minDistanceToLineMeters(this.currentPos.lat, this.currentPos.lng, cachedLeg.coords);
+      if (drift <= 45) {
+        const remainingDist = Math.round(
+          haversineMeters(this.currentPos.lat, this.currentPos.lng, Number(active.lat), Number(active.lng))
+        );
+        if (cachedLeg.cue) {
+          this.turnCue = {
+            ...cachedLeg.cue,
+            stopKey: reqKey,
+            distanceMeters: Math.min(cachedLeg.cue.distanceMeters || remainingDist, remainingDist),
+          };
+        } else {
+          this.turnCue = null;
+        }
+        this.emitHud(false);
+        return;
+      }
+    }
+
+    if (!navigator.onLine) return;
+
     const now = Date.now();
-    const sameStop = this.lastRouteFetch.key === active.key;
+    const sameStop = this.lastRouteFetch.key === reqKey;
     const moved =
       this.lastRouteFetch.lat != null
         ? haversineMeters(this.currentPos.lat, this.currentPos.lng, this.lastRouteFetch.lat, this.lastRouteFetch.lng)
         : Infinity;
 
-    // Immediately clear stale cue from a previous stop so it never sticks across stops
-    if (!sameStop && this.turnCue && this.turnCue.stopKey !== active.key) {
-      this.turnCue = null;
-      this.hooks.onUpdateHud(this.getHudState());
-    }
+    if (sameStop && now - this.lastRouteFetch.ts < 12000 && moved < 20) return;
 
-    if (sameStop && now - this.lastRouteFetch.ts < 10000 && moved < 15) return;
-
-    this.lastRouteFetch = { key: active.key, ts: now, lat: this.currentPos.lat, lng: this.currentPos.lng };
-    const reqKey = active.key;
+    this.lastRouteFetch = { key: reqKey, ts: now, lat: this.currentPos.lat, lng: this.currentPos.lng };
     if (this.routeAbort) {
       try { this.routeAbort.abort(); } catch {}
     }
     const ctrl = new AbortController();
     this.routeAbort = ctrl;
-    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const timer = setTimeout(() => ctrl.abort(), 4500);
 
     try {
-      const url = `https://router.project-osrm.org/route/v1/foot/${this.currentPos.lng},${this.currentPos.lat};${Number(active.lng)},${Number(active.lat)}?steps=true&overview=false`;
+      const url = `https://router.project-osrm.org/route/v1/foot/${this.currentPos.lng},${this.currentPos.lat};${Number(active.lng)},${Number(active.lat)}?steps=true&overview=simplified&geometries=geojson`;
       const res = await fetch(url, { signal: ctrl.signal });
       clearTimeout(timer);
       if (!res.ok) {
         this.turnCue = null;
-        this.hooks.onUpdateHud(this.getHudState());
+        this.emitHud(true);
         return;
       }
       const data = await res.json();
-      // Ignore stale response if active stop changed while request was in flight
       const currentGroups = this.hooks.getGroups();
       const currentActive = currentGroups[this.activeIndex];
       if (!currentActive || currentActive.key !== reqKey) return;
@@ -654,15 +944,21 @@ export class NavigateController {
       const route = data && data.routes && data.routes[0];
       const leg = route && route.legs && route.legs[0];
       const steps = leg && Array.isArray(leg.steps) ? leg.steps : [];
+      const geomCoords = (route && route.geometry && route.geometry.coordinates) || [
+        [this.currentPos.lng, this.currentPos.lat],
+        [Number(active.lng), Number(active.lat)],
+      ];
+
       if (!steps.length || !Number.isFinite(route.distance)) {
         this.turnCue = null;
-        this.hooks.onUpdateHud(this.getHudState());
+        this.emitHud(true);
         return;
       }
 
-      const step = steps.length > 1 && steps[0].maneuver && steps[0].maneuver.type === 'depart' && (steps[0].distance || 0) < 10
-        ? steps[1]
-        : steps[0];
+      const step =
+        steps.length > 1 && steps[0].maneuver && steps[0].maneuver.type === 'depart' && (steps[0].distance || 0) < 10
+          ? steps[1]
+          : steps[0];
       const m = step.maneuver || {};
       const type = String(m.type || '');
       const mod = String(m.modifier || 'straight').toLowerCase();
@@ -694,34 +990,40 @@ export class NavigateController {
         instruction = 'Make U-turn';
         arrow = 'uturn';
       }
-      // Hide blue banner when maneuver is just "Continue straight" on the current road
-      if (arrow === 'straight') {
-        if (this.turnCue) {
-          this.turnCue = null;
-          this.hooks.onUpdateHud(this.getHudState());
+
+      let cue = null;
+      if (arrow !== 'straight') {
+        if (step.name && type !== 'arrive') {
+          instruction += ` · ${step.name}`;
         }
-        return;
+        cue = {
+          stopKey: reqKey,
+          arrow,
+          instruction,
+          distanceMeters: Math.round(step.distance || route.distance || 0),
+          etaMinutes: Math.max(1, Math.round((route.duration || 60) / 60)),
+        };
       }
 
-      if (step.name && type !== 'arrive') {
-        instruction += ` · ${step.name}`;
-      }
+      cache.legs[reqKey] = { coords: geomCoords, cue, fetchedAt: Date.now() };
+      saveOsrmCache(cache);
 
-      this.turnCue = {
-        stopKey: reqKey,
-        arrow,
-        instruction,
-        distanceMeters: Math.round(step.distance || route.distance || 0),
-        etaMinutes: Math.max(1, Math.round((route.duration || 60) / 60)),
-      };
-      this.hooks.onUpdateHud(this.getHudState());
+      this.turnCue = cue;
+      this.emitHud(true);
     } catch {
       clearTimeout(timer);
       if (this.turnCue && this.turnCue.stopKey !== reqKey) {
         this.turnCue = null;
-        this.hooks.onUpdateHud(this.getHudState());
+        this.emitHud(true);
       }
     }
+  }
+
+  emitHud(force = false) {
+    const now = Date.now();
+    if (!force && now - this.lastHudEmitTs < 500) return;
+    this.lastHudEmitTs = now;
+    if (this.hooks.onUpdateHud) this.hooks.onUpdateHud(this.getHudState());
   }
 
   getHudState() {
@@ -730,9 +1032,13 @@ export class NavigateController {
     let distanceMeters = null;
     let bearing = 0;
 
-    if (this.currentPos && active && active.lat != null && active.lng != null) {
-      distanceMeters = Math.round(haversineMeters(this.currentPos.lat, this.currentPos.lng, active.lat, active.lng));
-      bearing = Math.round(bearingDegrees(this.currentPos.lat, this.currentPos.lng, active.lat, active.lng));
+    if (this.currentPos && active && isValidCoord(active.lat, active.lng)) {
+      distanceMeters = Math.round(
+        haversineMeters(this.currentPos.lat, this.currentPos.lng, Number(active.lat), Number(active.lng))
+      );
+      bearing = Math.round(
+        bearingDegrees(this.currentPos.lat, this.currentPos.lng, Number(active.lat), Number(active.lng))
+      );
     }
 
     return {
@@ -740,7 +1046,7 @@ export class NavigateController {
       isPannedAway: Boolean(this.isPannedAway),
       showRecenter: Boolean(this.currentPos && this.isPannedAway),
       turn: this.turnCue,
-      mapUnavailable: this.mapUnavailable || !navigator.onLine,
+      mapUnavailable: this.mapUnavailable,
       distanceMeters,
       bearing,
       styleKey: this.styleKey,

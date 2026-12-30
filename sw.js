@@ -1,4 +1,7 @@
-const CACHE_NAME = 'tournee-phase2-v12';
+const CACHE_NAME = 'tournee-phase2-v13';
+const TILE_CACHE_NAME = 'matournee-tiles-v1';
+const MAX_TILE_ENTRIES = 600;
+
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,6 +15,16 @@ const APP_SHELL = [
   './js/app.js',
 ];
 
+async function trimCache(cacheName, maxEntries) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    const excess = keys.length - maxEntries;
+    await Promise.all(keys.slice(0, excess).map((k) => cache.delete(k)));
+  } catch {}
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
@@ -20,11 +33,12 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const keep = new Set([CACHE_NAME, TILE_CACHE_NAME]);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => !keep.has(key))
           .map((key) => caches.delete(key))
       )
     )
@@ -38,13 +52,44 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never intercept Supabase API / Auth, Geocoding, OSRM routing, or live vector tiles
+  // Never intercept Supabase API / Auth, Geocoding, or OSRM routing
   if (
     url.hostname.includes('supabase.co') ||
     url.hostname.includes('data.geopf.fr') ||
-    url.hostname.includes('openfreemap.org') ||
     url.hostname.includes('project-osrm.org')
   ) {
+    return;
+  }
+
+  // Automatic runtime cache-first for map vector/raster tiles, glyphs, sprites & styles (OpenFreeMap)
+  if (url.hostname.includes('openfreemap.org')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(TILE_CACHE_NAME);
+        const cached = await cache.match(request);
+        if (cached) {
+          // Refresh style JSON quietly in background; tiles/glyphs/sprites are served directly from cache
+          if (url.pathname.includes('/styles/')) {
+            fetch(request)
+              .then((res) => {
+                if (res && res.ok) cache.put(request, res.clone());
+              })
+              .catch(() => {});
+          }
+          return cached;
+        }
+        try {
+          const networkResponse = await fetch(request);
+          if (networkResponse && networkResponse.ok) {
+            cache.put(request, networkResponse.clone());
+            trimCache(TILE_CACHE_NAME, MAX_TILE_ENTRIES);
+          }
+          return networkResponse;
+        } catch {
+          return new Response('', { status: 504, statusText: 'Tile Offline' });
+        }
+      })()
+    );
     return;
   }
 
@@ -103,18 +148,7 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => null);
 
-      if (cached) {
-        event.waitUntil(networkPromise);
-        return cached;
-      }
-
-      const networkResponse = await networkPromise;
-      if (networkResponse) return networkResponse;
-
-      return new Response('Offline', {
-        status: 503,
-        headers: { 'Content-Type': 'text/plain' },
-      });
+      return cached || (await networkPromise) || new Response('Offline', { status: 503 });
     })()
   );
 });

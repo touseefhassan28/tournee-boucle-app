@@ -45,8 +45,11 @@ export function formatMagazinesForDb(magInput) {
     .map((part) => part.trim())
     .filter(Boolean)
     .map((part) => {
-      const [rawName, rawQty] = part.split(':');
-      return { name: (rawName || '').trim(), qty: Math.max(1, Number(rawQty) || 1) };
+      const [rawName, rawQty, rawDay] = part.split(':');
+      const obj = { name: (rawName || '').trim(), qty: Math.max(1, Number(rawQty) || 1) };
+      const day = (rawDay || '').trim();
+      if (day) obj.day = day;
+      return obj;
     })
     .filter((m) => m.name);
 }
@@ -55,7 +58,9 @@ export function formatMagazinesToString(magJson) {
   if (!magJson) return '';
   if (typeof magJson === 'string') return magJson;
   if (!Array.isArray(magJson)) return '';
-  return magJson.map((m) => `${m.name}:${m.qty || 1}`).join(', ');
+  return magJson
+    .map((m) => (m.day ? `${m.name}:${m.qty || 1}:${m.day}` : `${m.name}:${m.qty || 1}`))
+    .join(', ');
 }
 
 /* ============================================================================

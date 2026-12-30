@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tournee-phase2-v14';
+const CACHE_NAME = 'tournee-phase2-v15';
 const TILE_CACHE_NAME = 'matournee-tiles-v1';
 const MAX_TILE_ENTRIES = 600;
 

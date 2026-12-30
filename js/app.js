@@ -387,7 +387,6 @@ function findPublicationByName(name) {
       const pn = normalizeStr(p.name);
       if (pn.replace(/\s+/g, '') === compact) return true;
       if (k === 'er' && pn.includes('est republicain')) return true;
-      if (k === 'ici' && pn.includes('ici')) return true;
       if (k === 'monde' && pn.includes('monde')) return true;
       if (k === 'point' && pn.includes('le point')) return true;
       return false;
@@ -791,12 +790,12 @@ function getClientPills(client, dayIdx = state.selectedDay, batchFilter = state.
   const pills = [];
   const showPapers = !batchFilter;
   if (showPapers && isErActiveOnDay(client, dayIdx)) {
-    const isIci = Boolean(client.er_edition && client.er_edition.trim());
+    const edition = client.er_edition && client.er_edition.trim();
     pills.push({
-      key: isIci ? 'ici' : 'er',
-      label: isIci ? client.er_edition.trim() : "L'Est Républicain",
+      key: 'er',
+      label: edition ? `L'Est Républicain (${edition})` : "L'Est Républicain",
       qty: Number(client.er_qty),
-      cls: isIci ? 'pub-ici' : 'pub-er',
+      cls: 'pub-er',
     });
   }
   if (showPapers && isMondeActiveOnDay(client, dayIdx)) {
@@ -819,7 +818,8 @@ function clientMatchesPubFilter(client, pubKey, dayIdx) {
 
 function renderPubPillHtml(label, qty, cls) {
   const multi = Number(qty) >= 2 ? 'multi' : '';
-  const color = getPubColor(label);
+  const colorKey = cls === 'pub-er' ? 'er' : label;
+  const color = getPubColor(colorKey);
   return `<span class="pub-pill ${cls || ''}" style="--pub-c:${color};"><span class="pub-dot"></span><span>${escapeHtml(label)}</span><span class="pub-qty ${multi}">${qty}</span></span>`;
 }
 
@@ -1003,7 +1003,7 @@ function getNewClients() {
 }
 
 function computeBagRows(clients, dayIdx = getTodayIndex()) {
-  const totals = { er: 0, ici: 0, monde: 0 };
+  const totals = { er: 0, monde: 0 };
   const baseline = (state.activeRoute && state.activeRoute.mairie_baseline) || 18;
   const mairieCount = state.activeRoute ? state.activeRoute.mairie_count : null;
   let mairieDeltaApplied = false;
@@ -1015,10 +1015,7 @@ function computeBagRows(clients, dayIdx = getTodayIndex()) {
         qty = Math.max(0, qty + (mairieCount - baseline));
         mairieDeltaApplied = true;
       }
-      if (qty > 0) {
-        if (c.er_edition && c.er_edition.trim()) totals.ici += qty;
-        else totals.er += qty;
-      }
+      if (qty > 0) totals.er += qty;
     }
     if (isMondeActiveOnDay(c, dayIdx)) totals.monde += Number(c.monde_qty) || 0;
     getActiveMagsForDay(c, dayIdx, null).forEach((m) => {
@@ -1037,10 +1034,8 @@ function computeBagRows(clients, dayIdx = getTodayIndex()) {
     let key = pub.name;
     if (pub.type === 'daily') {
       if (pn.includes('est republicain')) key = 'er';
-      else if (pn.includes('ici')) key = 'ici';
       else if (pn.includes('monde')) key = 'monde';
     }
-    if (key === 'ici' && !(totals.ici > 0)) return;
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
     rows.push({
@@ -1056,8 +1051,7 @@ function computeBagRows(clients, dayIdx = getTodayIndex()) {
   Object.entries(totals).forEach(([key, qty]) => {
     if (!qty || seenKeys.has(key)) return;
     seenKeys.add(key);
-    const label =
-      key === 'er' ? "L'Est Républicain" : key === 'ici' ? 'ici Besançon' : key === 'monde' ? 'Le Monde' : key;
+    const label = key === 'er' ? "L'Est Républicain" : key === 'monde' ? 'Le Monde' : key;
     rows.push({
       key,
       label,
@@ -2024,7 +2018,9 @@ function renderClientCardHtml(client, isNewSection, staggerIdx) {
   const log = getClientTodayLog(client.id);
   const pills = isNewSection
     ? [
-        ...(Number(client.er_qty) > 0 ? [{ label: client.er_edition || "L'Est Républicain", qty: Number(client.er_qty), cls: client.er_edition ? 'pub-ici' : 'pub-er' }] : []),
+        ...(Number(client.er_qty) > 0
+          ? [{ label: client.er_edition ? `L'Est Républicain (${client.er_edition.trim()})` : "L'Est Républicain", qty: Number(client.er_qty), cls: 'pub-er' }]
+          : []),
         ...(Number(client.monde_qty) > 0 ? [{ label: 'Le Monde', qty: Number(client.monde_qty), cls: 'pub-monde' }] : []),
         ...getClientMagArray(client).map((m) => {
           const label = canonicalPubLabel(m.name);
